@@ -187,6 +187,7 @@ export function suggest(recipes, history, cat, overrides, adjust, opts) {
   const macro = opts.mode === 'macro' && opts.target?.kcal;
   const target = macro ? perMealTarget(opts.target) : null;
   const banned = new Set(opts.diet || []);
+  const soon = new Set(opts.useSoon || []);
   const scored = [];
   for (const r of recipes) {
     if (opts.type && mealType(r) !== opts.type) continue;
@@ -212,13 +213,18 @@ export function suggest(recipes, history, cat, overrides, adjust, opts) {
     const cheap = Math.max(0, 1 - view.best.perServe / 9);
     const quick = r.mins ? Math.max(0, 1 - r.mins / 75) : 0.4;
     const jitter = hash(`${r.id}:${opts.seed ?? ''}`);
-    const score = scoreMacros
+    const rescue = soon.size ? [...new Set(r.items.filter((it) => !it.optional && soon.has(it.ing)).map((it) => it.ing))] : [];
+    const score = (scoreMacros
       ? fit * 0.42 + due * 0.26 + taste * 0.18 + cheap * 0.08 + jitter * 0.06
-      : due * 0.42 + taste * 0.26 + cheap * 0.12 + quick * 0.08 + jitter * 0.12;
-    scored.push({ recipe: r, view, score, why: reasons({ r, last, stars, now, macro: scoreMacros, view, target }) });
+      : due * 0.42 + taste * 0.26 + cheap * 0.12 + quick * 0.08 + jitter * 0.12) + Math.min(0.24, rescue.length * 0.12);
+    const why = reasons({ r, last, stars, now, macro: scoreMacros, view, target });
+    if (rescue.length) why.unshift(`Uses your ${listWords(rescue.map((id) => cat.get(id)?.name.toLowerCase() || id))} before ${rescue.length > 1 ? 'they go' : 'it goes'} off`);
+    scored.push({ recipe: r, view, score, why, rescue });
   }
   return scored.sort((a, b) => b.score - a.score);
 }
+
+export const listWords = (xs) => (xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`);
 
 function reasons({ last, stars, now, macro, view, target }) {
   const out = [];
@@ -238,7 +244,9 @@ function reasons({ last, stars, now, macro, view, target }) {
 
 // Combines the planned meals into one list and prices it at each store.
 // plan: [{ recipe, adj }]
-export function shoppingList(plan, cat, overrides = {}, have = new Set()) {
+// pantry: what is already at home (see addToPantry); only the shortfall is bought,
+// and staples below their minimum are added even if no planned meal uses them.
+export function shoppingList(plan, cat, overrides = {}, have = new Set(), pantry = {}) {
   const lines = new Map();
   const toTaste = new Set();
   for (const { recipe, adj } of plan) {
@@ -256,18 +264,28 @@ export function shoppingList(plan, cat, overrides = {}, have = new Set()) {
       lines.set(it.ingredient.id, line);
     }
   }
+  const low = new Map(lowStock(pantry, cat).map((x) => [x.id, x]));
+  for (const [id, x] of low) {
+    if (!lines.has(id)) lines.set(id, { ingredient: x.ingredient, g: 0, recipes: new Set() });
+  }
   const buy = [];
   const owned = [];
   for (const line of lines.values()) {
     const ing = line.ingredient;
-    const packs = Math.max(1, Math.ceil(line.g / ing.pack - 1e-9));
+    const entry = pantry[ing.id];
+    const enough = have.has(ing.id) || (entry && entry.g == null);
+    const atHome = enough ? line.g : Math.min(line.g, entry?.g || 0);
+    // After cooking, a staple should still be at its minimum.
+    const keep = low.has(ing.id) || (entry?.min > 0 && entry.g != null) ? entry.min : 0;
+    const short = enough ? 0 : Math.max(0, line.g + keep - (entry?.g || 0));
+    const packs = Math.max(1, Math.ceil(short / ing.pack - 1e-9));
     const offers = STORES.map((s) => {
       const p = priceOf(ing, s.id, overrides);
       return { store: s.id, name: s.name, price: p?.price ?? null, own: !!p?.own, cost: p ? p.price * packs : null };
     });
-    const row = { ...line, recipes: [...line.recipes], packs, offers, best: bestOffer(offers) };
+    const row = { ...line, recipes: [...line.recipes], packs, offers, best: bestOffer(offers), atHome, short, low: low.has(ing.id) };
     if (offers.every((o) => o.cost === 0)) continue; // tap water and the like
-    if (have.has(ing.id)) owned.push(row);
+    if (short <= 0) owned.push(row);
     else buy.push(row);
   }
   buy.sort((a, b) => a.ingredient.aisle.localeCompare(b.ingredient.aisle) || a.ingredient.name.localeCompare(b.ingredient.name));
@@ -340,4 +358,155 @@ export function storeLink(store, query) {
     coles: `https://www.coles.com.au/search/products?q=${q}`,
     woolies: `https://www.woolworths.com.au/shop/search/products?searchTerm=${q}`,
   }[store];
+}
+
+// ---------- Pantry
+// Dates are local calendar days as 'YYYY-MM-DD', so a use-by never drifts a day with time zones.
+const DATE = /^(\d{4})-(\d{2})-(\d{2})$/;
+const parts = (key) => { const m = DATE.exec(key || ''); return m ? [+m[1], +m[2] - 1, +m[3]] : null; };
+export const dayKey = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+export function addDays(key, n) { const p = parts(key); return dayKey(new Date(p[0], p[1], p[2] + n)); }
+export function daysBetween(from, to) { const a = parts(from), b = parts(to); return a && b ? Math.round((Date.UTC(...b) - Date.UTC(...a)) / DAY) : null; }
+
+// Rough fridge or cupboard life once bought, by aisle. Shown as estimates the person can change.
+export const SHELF_DAYS = { 'Fruit & veg': 5, 'Meat & seafood': 3, 'Dairy & eggs': 7, 'Bakery & wraps': 5, Frozen: 90, Pantry: 180, 'Sauces & spreads': 120, 'Spices & baking': 270 };
+export const PERISHABLE = new Set(['Fruit & veg', 'Meat & seafood', 'Dairy & eggs', 'Bakery & wraps']);
+export const defaultUseBy = (ing, today) => addDays(today, SHELF_DAYS[ing?.aisle] ?? 7);
+
+// pantry: { ingredientId: { g, useBy, min } }. g null means "some, amount unknown", treated as enough.
+export function addToPantry(pantry, ing, g, today, useBy) {
+  const next = { ...pantry };
+  const cur = next[ing.id];
+  const fresh = useBy || defaultUseBy(ing, today);
+  if (cur && cur.g !== 0) {
+    // Older stock goes off first, so the earlier date is the one to watch.
+    const keepBy = cur.useBy && cur.useBy < fresh ? cur.useBy : fresh;
+    next[ing.id] = { ...cur, g: cur.g == null ? g : cur.g + g, useBy: keepBy };
+  } else next[ing.id] = { ...(cur || {}), g, useBy: fresh };
+  return next;
+}
+
+export function daysLeft(entry, today) { return entry?.useBy ? daysBetween(today, entry.useBy) : null; }
+
+// Things to use soon, including anything past its date, soonest first.
+export function expiringSoon(pantry, cat, today, within = 3) {
+  const out = [];
+  for (const [id, entry] of Object.entries(pantry || {})) {
+    const ingredient = cat.get(id);
+    const left = daysLeft(entry, today);
+    if (!ingredient || left == null || left > within || entry.g === 0) continue;
+    out.push({ id, ingredient, entry, left });
+  }
+  return out.sort((a, b) => a.left - b.left || a.ingredient.name.localeCompare(b.ingredient.name));
+}
+
+// Staples below the amount the person wants to keep in.
+export function lowStock(pantry, cat) {
+  const out = [];
+  for (const [id, entry] of Object.entries(pantry || {})) {
+    const ingredient = cat.get(id);
+    if (!ingredient || !(entry.min > 0) || entry.g == null || entry.g >= entry.min) continue;
+    out.push({ id, ingredient, entry, short: entry.min - entry.g });
+  }
+  return out.sort((a, b) => a.ingredient.name.localeCompare(b.ingredient.name));
+}
+
+// Recipes that use any of these ingredients, most matches first.
+export function recipesUsing(ids, recipes) {
+  const want = new Set(ids);
+  return recipes.map((recipe) => ({ recipe, uses: [...new Set(recipe.items.filter((it) => !it.optional && want.has(it.ing)).map((it) => it.ing))] }))
+    .filter((x) => x.uses.length)
+    .sort((a, b) => b.uses.length - a.uses.length || a.recipe.name.localeCompare(b.recipe.name));
+}
+
+// Takes what a cooked recipe used out of the pantry.
+export function useFromPantry(pantry, view) {
+  const next = { ...pantry };
+  const used = [];
+  for (const it of view.items) {
+    const id = it.ingredient?.id;
+    const entry = id && next[id];
+    if (!entry || it.optional || !(it.totalG > 0) || entry.g == null) continue;
+    const g = Math.max(0, entry.g - it.totalG);
+    used.push(id);
+    if (g === 0 && !(entry.min > 0)) delete next[id];
+    else next[id] = { ...entry, g };
+  }
+  return { pantry: next, used };
+}
+
+// ---------- Rotation: three weeks of different meals, so nothing comes round too often
+export const ROTATION_WEEKS = 3;
+export function weekStart(today) { const p = parts(today); const d = new Date(p[0], p[1], p[2]); return addDays(today, -((d.getDay() + 6) % 7)); }
+export function rotationWeek(start, today) {
+  if (!start) return 0;
+  const w = Math.floor(daysBetween(start, today) / 7);
+  return ((w % ROTATION_WEEKS) + ROTATION_WEEKS) % ROTATION_WEEKS;
+}
+
+// Ingredients that go off quickly: sharing these inside a week is what stops waste.
+export function perishablesOf(recipe, cat) {
+  const out = new Set();
+  for (const it of recipe.items) {
+    const ing = it.ing && cat.get(it.ing);
+    if (ing && !it.optional && it.q != null && !ing.staple && PERISHABLE.has(ing.aisle)) out.add(ing.id);
+  }
+  return out;
+}
+
+// Perishables two or more of these meals share.
+export function sharedPerishables(ids, recipes, cat) {
+  const count = new Map();
+  for (const id of ids) {
+    const r = recipes.find((x) => x.id === id);
+    if (r) for (const p of perishablesOf(r, cat)) count.set(p, (count.get(p) || 0) + 1);
+  }
+  return [...count].filter(([, n]) => n > 1).map(([id, n]) => ({ ingredient: cat.get(id), count: n })).sort((a, b) => b.count - a.count);
+}
+
+const rotationPool = (recipes, history, diet) => {
+  const banned = new Set(diet || []);
+  return recipes.filter((r) => mealType(r) === 'meal' && !r.tags?.some((t) => banned.has(t)) && lastCooked(history[r.id]?.log)?.stars !== 1);
+};
+
+// Fills three weeks without repeating a meal across them, using the usual suggestions
+// (ratings, macros, cost) and favouring meals that share perishables within a week.
+export function fillRotation(recipes, history, cat, overrides, adjust, opts) {
+  const perWeek = Math.max(1, opts.perWeek || 4);
+  const ranked = suggest(recipes, history, cat, overrides, adjust, { ...opts, type: 'meal' });
+  const score = new Map(ranked.map((s) => [s.recipe.id, s.score]));
+  const pool = rotationPool(recipes, history, opts.diet);
+  const base = (r) => score.get(r.id) ?? 0.25 + hash(`${r.id}:${opts.seed ?? ''}`) * 0.1;
+  const fresh = new Map(pool.map((r) => [r.id, perishablesOf(r, cat)]));
+  const used = new Set();
+  const weeks = [];
+  for (let w = 0; w < ROTATION_WEEKS; w++) {
+    const week = [];
+    const shared = new Set();
+    while (week.length < perWeek) {
+      let cands = pool.filter((r) => !week.includes(r.id) && !used.has(r.id));
+      if (!cands.length) cands = pool.filter((r) => !week.includes(r.id));
+      if (!cands.length) break;
+      const val = (r) => base(r) + 0.07 * Math.min(4, [...fresh.get(r.id)].filter((x) => shared.has(x)).length);
+      const best = cands.reduce((a, b) => (val(b) > val(a) ? b : a));
+      week.push(best.id);
+      used.add(best.id);
+      for (const x of fresh.get(best.id)) shared.add(x);
+    }
+    weeks.push(week);
+  }
+  return { weeks, short: pool.length < perWeek * ROTATION_WEEKS };
+}
+
+// Meals that could go into a week instead, best fit first. Skips anything already in the rotation.
+export function swapOptions(weeks, w, without, recipes, history, cat, diet) {
+  const taken = new Set(weeks.flat());
+  const rest = weeks[w].filter((id) => id !== without);
+  const shared = new Set();
+  for (const id of rest) { const r = recipes.find((x) => x.id === id); if (r) for (const p of perishablesOf(r, cat)) shared.add(p); }
+  return rotationPool(recipes, history, diet).filter((r) => !taken.has(r.id)).map((recipe) => {
+    const common = [...perishablesOf(recipe, cat)].filter((x) => shared.has(x)).map((x) => cat.get(x).name);
+    const stars = lastCooked(history[recipe.id]?.log)?.stars ?? 3;
+    return { recipe, shared: common, rank: common.length * 2 + stars };
+  }).sort((a, b) => b.rank - a.rank || a.recipe.name.localeCompare(b.recipe.name));
 }
