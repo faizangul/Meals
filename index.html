@@ -166,7 +166,7 @@ nav.bottom svg{width:24px;height:24px;stroke:currentColor;fill:none;stroke-width
 <input type="file" id="file" hidden>
 <script type="module">
 import * as C from './core.js';
-const BUILD = 4;
+const BUILD = 5;
 const KS = 'meals.state.v1', KR = 'meals.recipes.v1', KC = 'meals.catalogue.v1';
 const load = (k, d) => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch { return d; } };
 const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { toast('Could not save on this device'); return false; } };
@@ -558,14 +558,36 @@ function renderShop() {
 
 // ---------- Prices
 const pq = { q: '' };
+const pricedIds = () => Object.keys(st.prices).filter((id) => cat.has(id) && Object.keys(st.prices[id] || {}).length);
 function renderPrices() {
-  app.innerHTML = `<h1>Prices</h1><p class="mute small">Type the pack price from the shelf or your receipt, for the stores you use. Every recipe and shopping list updates. Leave a store blank if you don't shop there.</p>
-  <input id="pq" type="search" style="margin-top:12px" placeholder="Search ingredients" aria-label="Search ingredients" value="${esc(pq.q)}"><div id="pres" class="lines" style="margin-top:10px"></div>`;
+  const ids = pricedIds();
+  const head = `<button class="back" data-a="back">‹ You</button><div class="row between"><h1>Prices</h1><button class="btn" data-a="priceadd">Add</button></div>`;
+  if (!ids.length) { app.innerHTML = `${head}<div class="empty"><h2>No prices yet</h2><p style="margin:8px 0 16px">Add what you pay, from the shelf or your receipt. Recipes and your shopping list use these.</p><button class="btn main" data-a="priceadd">Add a price</button><p class="small" style="margin-top:14px">You can also tap any ingredient on a recipe to price it.</p></div>`; return; }
+  app.innerHTML = `${head}<p class="mute small">Pack prices you've added. Change one and every recipe updates. Leave a store blank if you don't shop there.</p>
+  ${ids.length > 8 ? `<input id="pq" type="search" style="margin-top:12px" placeholder="Search your prices" aria-label="Search your prices" value="${esc(pq.q)}">` : ''}<div id="pres" class="lines" style="margin-top:10px"></div>`;
   paintPrices();
 }
 function paintPrices() {
   const q = pq.q.trim().toLowerCase();
-  $('#pres').innerHTML = rows.filter((r) => r.id !== 'water' && (!q || r.name.toLowerCase().includes(q) || r.aisle.toLowerCase().includes(q))).map((r) => `<div><div class="card" style="margin-bottom:8px;padding:12px 14px"><span class="name">${esc(r.name)}</span> <span class="small mute">${esc(r.packLabel)}</span><div class="prices">${C.STORES.map((s) => { const p = C.priceOf(r, s.id, st.prices); return `<div><label>${s.name}<input inputmode="decimal" data-p="${r.id}" data-s="${s.id}" class="${p?.own ? 'own' : ''}" value="${p ? p.price.toFixed(2) : ''}" placeholder="$"></label></div>`; }).join('')}</div></div></div>`).join('');
+  $('#pres').innerHTML = pricedIds().map((id) => cat.get(id)).filter((r) => !q || r.name.toLowerCase().includes(q)).sort((a, b) => a.name.localeCompare(b.name)).map((r) => `<div><div class="card" style="margin-bottom:8px;padding:12px 14px"><div class="row between"><span><span class="name">${esc(r.name)}</span> <span class="small mute">${esc(r.packLabel)}</span></span><button class="link" data-a="priceoff" data-v="${esc(r.id)}">Remove</button></div><div class="prices">${C.STORES.map((s) => { const p = C.priceOf(r, s.id, st.prices); return `<div><label>${s.name}<input inputmode="decimal" data-p="${r.id}" data-s="${s.id}" class="${p?.own ? 'own' : ''}" value="${p ? p.price.toFixed(2) : ''}" placeholder="$"></label></div>`; }).join('')}</div></div></div>`).join('') || '<p class="empty">No prices match.</p>';
+}
+function priceSheet() {
+  const taken = new Set(pricedIds());
+  sheet(`<h2>Add a price</h2>
+  <label class="field"><span>Item</span><input id="pa-name" list="pa-list" placeholder="Start typing, e.g. chicken" autocomplete="off"></label><datalist id="pa-list">${rows.filter((r) => r.id !== 'water' && !taken.has(r.id)).map((r) => `<option value="${esc(r.name)}">`).join('')}</datalist>
+  <p class="small mute" id="pa-pack" style="margin-top:5px">Price for the whole pack, at the stores you use.</p>
+  <div class="prices">${C.STORES.map((s) => `<div><label>${s.name}<input id="pa-${s.id}" inputmode="decimal" placeholder="$"></label></div>`).join('')}</div>
+  <button class="btn main wide" style="margin-top:16px" data-a="pricesave">Save</button><button class="btn quiet wide" data-a="close">Cancel</button>`);
+}
+function savePrice() {
+  const q = $('#pa-name').value.trim().toLowerCase();
+  const ing = q && (rows.find((r) => r.name.toLowerCase() === q) || rows.find((r) => r.id !== 'water' && r.name.toLowerCase().includes(q)));
+  if (!ing) { toast('Pick an item from the list'); return; }
+  const got = {};
+  for (const s of C.STORES) { const v = parseFloat($(`#pa-${s.id}`).value); if (Number.isFinite(v) && v >= 0) got[s.id] = { price: v, at: Date.now() }; }
+  if (!Object.keys(got).length) { toast('Type a price for at least one store'); return; }
+  st.prices[ing.id] = { ...(st.prices[ing.id] || {}), ...got };
+  persist(); closeSheet(); render(); toast(`${ing.name} priced`);
 }
 
 // ---------- You
@@ -749,6 +771,9 @@ const A = {
     for (const id of ids) st.plan.push({ id, at: Date.now() });
     persist(); toast(`${ids.length} ${ids.length === 1 ? 'meal' : 'meals'} added. Here's what to buy`); location.hash = '#shop';
   },
+  priceadd: priceSheet,
+  pricesave: savePrice,
+  priceoff: (e) => { delete st.prices[e.dataset.v]; persist(); render(); toast('Price removed'); },
   wipe: () => wipeSheet(false),
   wipeall: () => wipeSheet(true),
   wipego: (e) => {
@@ -784,6 +809,10 @@ document.addEventListener('click', (e) => { const t = e.target.closest('[data-a]
 document.addEventListener('input', (e) => {
   if (e.target.id === 'q') { list.q = e.target.value; paintRecipes(); }
   if (e.target.id === 'pq') { pq.q = e.target.value; paintPrices(); }
+  if (e.target.id === 'pa-name') {
+    const ing = rows.find((r) => r.name.toLowerCase() === e.target.value.trim().toLowerCase());
+    if (ing) $('#pa-pack').textContent = `Price for one ${ing.packLabel} pack, at the stores you use.`;
+  }
   if (e.target.id === 'pi-name') {
     const ing = rows.find((r) => r.name.toLowerCase() === e.target.value.trim().toLowerCase());
     if (!ing) return;
