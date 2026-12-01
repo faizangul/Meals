@@ -14,8 +14,8 @@
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" href="icon-192.png">
 <style>
-:root{--bg:#f4f4f1;--card:#fff;--ink:#141614;--mute:#6c716c;--faint:#9aa09a;--line:rgba(20,22,20,.1);--accent:#1c7a52;--accent-ink:#fff;--soft:rgba(20,22,20,.055);--hot:#bd4322;--mark:#ffe9a3;--aldi:#1f4aa0;--coles:#d3142b;--woolies:#128044;--bar:rgba(255,255,255,.82);--drawer:cubic-bezier(.32,.72,0,1)}
-@media (prefers-color-scheme:dark){:root{--bg:#0f100f;--card:#1b1d1b;--ink:#f2f3f0;--mute:#9a9f99;--faint:#6f746e;--line:rgba(255,255,255,.1);--accent:#52c793;--accent-ink:#06130c;--soft:rgba(255,255,255,.08);--hot:#f29673;--mark:#5a4a14;--aldi:#7ea6f2;--coles:#ff7d8b;--woolies:#5fd08f;--bar:rgba(27,29,27,.82)}}
+:root{--bg:#f4f4f1;--card:#fff;--ink:#141614;--mute:#6c716c;--faint:#9aa09a;--line:rgba(20,22,20,.1);--accent:#1c7a52;--accent-ink:#fff;--soft:rgba(20,22,20,.055);--hot:#bd4322;--mark:#ffe9a3;--bar:rgba(255,255,255,.82);--drawer:cubic-bezier(.32,.72,0,1)}
+@media (prefers-color-scheme:dark){:root{--bg:#0f100f;--card:#1b1d1b;--ink:#f2f3f0;--mute:#9a9f99;--faint:#6f746e;--line:rgba(255,255,255,.1);--accent:#52c793;--accent-ink:#06130c;--soft:rgba(255,255,255,.08);--hot:#f29673;--mark:#5a4a14;--bar:rgba(27,29,27,.82)}}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html{-webkit-text-size-adjust:100%;background:var(--bg)}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 -apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,sans-serif;-webkit-font-smoothing:antialiased;overscroll-behavior-y:none;padding-bottom:calc(84px + env(safe-area-inset-bottom))}
@@ -66,12 +66,6 @@ input:focus-visible,textarea:focus-visible,select:focus-visible,button:focus-vis
 .chev{flex:none;color:var(--faint);font-size:18px;line-height:1}
 .list{background:var(--card);border-radius:16px;padding:0 14px;margin-top:8px}
 .tag-hot{color:var(--hot);font-weight:600}
-.compare{display:grid;grid-template-columns:repeat(3,1fr);background:var(--card);border-radius:16px;padding:12px 0;margin-top:8px}
-.compare>div{padding:0 12px;border-left:1px solid var(--line);min-width:0}
-.compare>div:first-child{border-left:0}
-.compare b{display:block;font-size:19px;font-weight:680;font-variant-numeric:tabular-nums;margin-top:2px}
-.compare small{display:block;font-size:12px;color:var(--mute);line-height:1.3}
-.compare .low b{color:var(--accent)}
 .dot{display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:5px;background:var(--c);vertical-align:1px}
 .step{display:flex;align-items:center;flex:none}
 .step button{width:40px;height:40px;border-radius:12px;background:var(--soft);font-size:21px;line-height:1;font-weight:450;transition:transform 160ms ease-out}
@@ -87,14 +81,6 @@ input:focus-visible,textarea:focus-visible,select:focus-visible,button:focus-vis
 .ing .costs .low{color:var(--accent);font-weight:620}
 .also{font-size:13.5px;color:var(--mute);padding:11px 0}
 .sec{font-size:12px;color:var(--mute);font-weight:620;padding:12px 0 0}
-.opts{display:grid;grid-template-columns:1fr auto auto;gap:0}
-.offer{display:grid;grid-template-columns:1fr 84px 62px;gap:10px;align-items:center;padding:9px 0;border-bottom:1px solid var(--line)}
-.offer:last-child{border-bottom:0}
-.offer input{padding:7px 8px;font-variant-numeric:tabular-nums;text-align:right}
-.offer input.own{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
-.offer .used{text-align:right;font-weight:620;font-variant-numeric:tabular-nums}
-.offer-head{display:grid;grid-template-columns:1fr 84px 62px;gap:10px;font-size:11.5px;color:var(--mute);font-weight:600;text-align:right;margin-top:14px}
-.offer-head span:first-child{text-align:left}
 ol.steps{list-style:none;padding:4px 16px;margin:8px 0 0;background:var(--card);border-radius:16px}
 ol.steps li{display:flex;gap:12px;padding:11px 0;border-bottom:1px solid var(--line)}
 ol.steps li:last-child{border-bottom:0}
@@ -125,15 +111,6 @@ nav.bottom svg{width:24px;height:24px;stroke:currentColor;fill:none;stroke-width
 .shopline:last-child{border-bottom:0}
 .shopline .right{flex:none;text-align:right}
 .link{font-size:12.5px;color:var(--accent);min-height:28px}
-.storepick{display:flex;align-items:center;gap:10px;width:100%;text-align:left;padding:12px 0;border-bottom:1px solid var(--line)}
-.storepick:last-child{border-bottom:0}
-.storepick b{font-variant-numeric:tabular-nums;font-weight:680}
-.radio{width:20px;height:20px;border-radius:50%;border:1.5px solid var(--faint);flex:none}
-.storepick.on .radio{border:6px solid var(--accent)}
-.prices{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:8px}
-.prices label{font-size:12px;color:var(--mute);font-weight:600}
-.prices input{padding:7px 8px;margin-top:3px;font-variant-numeric:tabular-nums}
-.prices input.own{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
 .empty{text-align:center;padding:42px 16px;color:var(--mute)}
 #toast{position:fixed;left:50%;bottom:calc(92px + env(safe-area-inset-bottom));transform:translate(-50%,12px);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;font-size:14px;font-weight:600;opacity:0;transition:opacity 200ms ease,transform 200ms ease;z-index:50;pointer-events:none;max-width:88%;width:max-content;text-align:center}
 #toast.on{opacity:1;transform:translate(-50%,0)}
@@ -151,6 +128,9 @@ nav.bottom svg{width:24px;height:24px;stroke:currentColor;fill:none;stroke-width
 .now{font-size:11.5px;font-weight:650;color:var(--accent-ink);background:var(--accent);border-radius:6px;padding:2px 7px;margin-left:6px;vertical-align:2px}
 .pickrow{display:block;width:100%;text-align:left;padding:12px 0;border-bottom:1px solid var(--line)}
 .pickrow:last-child{border-bottom:0}
+.priceform{display:grid;grid-template-columns:1fr 1fr 100px;gap:8px;margin-top:8px}
+.priceform span{display:block;font-size:12px;color:var(--mute);font-weight:600;margin-bottom:3px}
+.priceform input,.priceform select{padding:8px 10px;font-variant-numeric:tabular-nums}
 .unitrow{display:grid;grid-template-columns:1fr 128px;gap:8px}
 .lines>div{content-visibility:auto;contain-intrinsic-size:auto 66px}
 @media (prefers-reduced-motion:reduce){#sheet,.btn,.line,.ing,.step button,#toast{transition:opacity 150ms ease}.btn:active,.line:active,.ing:active,.step button:active{transform:none}}
@@ -166,7 +146,7 @@ nav.bottom svg{width:24px;height:24px;stroke:currentColor;fill:none;stroke-width
 <input type="file" id="file" hidden>
 <script type="module">
 import * as C from './core.js';
-const BUILD = 5;
+const BUILD = 6;
 const KS = 'meals.state.v1', KR = 'meals.recipes.v1', KC = 'meals.catalogue.v1';
 const load = (k, d) => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch { return d; } };
 const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { toast('Could not save on this device'); return false; } };
@@ -235,7 +215,7 @@ const macroTiles = (per, target) => {
 const macroTarget = () => (st.mode === 'macro' ? C.perMealTarget(st.target) : null);
 const needRecipes = (where) => `<div class="empty"><h2>No recipes yet</h2><p style="margin:8px 0 16px">Load your recipe file to get started. It stays on this device.</p><button class="btn main" data-a="import">Choose recipe file</button>${where === 'you' ? '' : '<p class="small" style="margin-top:14px"><a href="#you">Or add one by hand</a></p>'}</div>`;
 const modeSwitch = () => `<div class="seg" role="group" aria-label="Planning style"><button data-a="mode" data-v="macro" class="${st.mode === 'macro' ? 'on' : ''}" aria-pressed="${st.mode === 'macro'}">Macro focus</button><button data-a="mode" data-v="casual" class="${st.mode === 'casual' ? 'on' : ''}" aria-pressed="${st.mode === 'casual'}">Casual</button></div>`;
-const bestLine = (v) => (C.costPerServe(v) ? `<span class="num"><i class="dot" style="--c:var(--${v.best.id})"></i>${C.costPerServe(v)} per ${perWord(v.recipe)} at ${v.best.name}</span>` : '');
+const bestLine = (v) => (C.costPerServe(v) ? `<span class="num">${C.costPerServe(v)} per ${perWord(v.recipe)}</span>` : '');
 const costBit = (v) => (C.costPerServe(v) ? ` · ${C.costPerServe(v)}` : '');
 
 // ---------- Today
@@ -299,7 +279,7 @@ function paintRecipes() {
     if (['meal', 'snack', 'sweet'].includes(list.tag)) return C.mealType(r) === list.tag;
     return r.tags?.includes(list.tag);
   }).map((r) => ({ r, v: C.viewRecipe(r, adj(r.id), cat, st.prices) }));
-  const sorts = { name: (a, b) => a.r.name.localeCompare(b.r.name), protein: (a, b) => b.v.per.p - a.v.per.p, kcal: (a, b) => a.v.per.kcal - b.v.per.kcal, cost: (a, b) => (a.v.best.missing.length ? Infinity : a.v.best.perServe) - (b.v.best.missing.length ? Infinity : b.v.best.perServe) || 0, mins: (a, b) => (a.r.mins || 999) - (b.r.mins || 999), rating: (a, b) => (starsOf(b.r.id) || 0) - (starsOf(a.r.id) || 0) };
+  const sorts = { name: (a, b) => a.r.name.localeCompare(b.r.name), protein: (a, b) => b.v.per.p - a.v.per.p, kcal: (a, b) => a.v.per.kcal - b.v.per.kcal, cost: (a, b) => (a.v.cost.missing.length ? Infinity : a.v.cost.perServe) - (b.v.cost.missing.length ? Infinity : b.v.cost.perServe) || 0, mins: (a, b) => (a.r.mins || 999) - (b.r.mins || 999), rating: (a, b) => (starsOf(b.r.id) || 0) - (starsOf(a.r.id) || 0) };
   rows2.sort(sorts[list.sort]);
   $('#res').innerHTML = rows2.length ? rows2.map(({ r, v }) => { const s = starsOf(r.id); return `<div><a class="line" href="#r/${encodeURIComponent(r.id)}" style="color:inherit;text-decoration:none"><div class="grow"><b>${esc(r.name)}</b><div class="meta" style="margin-top:2px"><span class="num">${Math.round(v.per.kcal)} kcal · ${Math.round(v.per.p)}g protein</span>${C.costPerServe(v) ? `<span class="num">${C.costPerServe(v)}</span>` : ''}${r.mins ? `<span>${r.mins} min</span>` : ''}${s ? `<span>${s}★</span>` : ''}</div></div></a></div>`; }).join('') : '<p class="empty">No recipes match.</p>';
 }
@@ -313,9 +293,8 @@ const ui = { batch: false };
 function ingRow(it, r) {
   const amount = ui.batch ? it.qty : (it.q / it.g) * it.perG;
   const key = ui.batch ? 'total' : 'perServe';
-  const priced = it.offers?.filter((o) => o[key] != null) || [];
-  const low = priced.length ? Math.min(...priced.map((o) => o[key])) : null;
-  const costs = it.offers && !it.optional ? `<div class="costs">${it.offers.map((o) => `<span class="${o[key] != null && o[key] === low ? 'low' : ''}">${o.name} ${C.audSmall(o[key])}</span>`).join('')}</div>` : '';
+  const c = it.cost && !it.optional ? it.cost[key] : null;
+  const costs = c != null ? `<div class="costs"><span>${C.audSmall(c)}</span></div>` : '';
   const sub = [subtitle(it), it.optional ? 'Optional' : ''].filter(Boolean).join(' · ');
   return `<button class="ing ${it.changed ? 'chg' : ''}" data-a="item" data-i="${it.idx}" aria-label="Change ${esc(niceName(it))}"><div class="top"><span class="grow name">${esc(niceName(it))}</span><span class="amt">${esc(amountText(amount, it.unit))}</span><span class="chev" aria-hidden="true">›</span></div>${sub ? `<div class="sub">${esc(sub)}</div>` : ''}${costs}</button>`;
 }
@@ -337,7 +316,6 @@ function renderRecipe(id) {
     return h + ingRow(it, r);
   }).join('');
   const taste = v.items.filter((it) => it.q == null).map((it) => it.text.replace(/\(.*?\)|\(.*$/g, '').trim()).filter(Boolean);
-  const missing = v.stores.filter((s) => s.missing.length);
   const steps = r.steps.map((s, i) => { const x = C.stepText(s, v); return `<li><span class="n">${i + (r.firstStep || 1)}</span><div>${esc(x.text).replace(/\u0001/g, '<mark>').replace(/\u0002/g, '</mark>')}</div></li>`; }).join('');
   app.innerHTML = `<button class="back" data-a="back">‹ Back</button>
   <h1 style="margin-bottom:2px">${esc(r.name)}</h1>
@@ -348,12 +326,12 @@ function renderRecipe(id) {
   ${t || changed ? `<div class="row" style="margin-top:12px">${t ? '<button class="btn main grow" data-a="fit">Fit to my macros</button>' : ''}${changed ? '<button class="btn grow" data-a="reset">Reset portions</button>' : ''}</div>` : ''}
   <h3>Making</h3>
   <div class="row between card" style="padding:9px 14px"><span><b class="num" style="font-size:18px">${C.fmtQty(v.servings)}</b> ${esc(plural(word, v.servings))}</span><div class="step"><button data-a="s-" aria-label="Fewer">−</button><span style="width:8px"></span><button data-a="s+" aria-label="More">+</button></div></div>
-  <h3>Price per ${esc(word)}</h3>
-  <div class="compare">${v.stores.map((s) => `<div class="${s.id === v.best.id ? 'low' : ''}"><small><i class="dot" style="--c:var(--${s.id})"></i>${s.name}</small><b>${s.missing.length ? '–' : C.aud(s.perServe)}</b><small>${s.missing.length ? `${s.missing.length} without a price` : `${C.aud(s.total)} batch`}</small></div>`).join('')}</div>
-  <p class="small mute" style="margin:6px 2px 0">${missing.length === v.stores.length ? 'Tap an ingredient below to type in its price. A price shows once every ingredient has one.' : 'Your prices, based on the share of each pack used.'}</p>
+  <h3>Cost</h3>
+  <div class="row between card" style="padding:12px 14px"><span>${C.costPerServe(v) ? `<b class="num" style="font-size:19px">${C.costPerServe(v)}</b> <span class="small mute">per ${esc(word)}</span>` : '<span class="mute">Not priced yet</span>'}</span><span class="small mute num">${v.cost.missing.length ? `${v.cost.missing.length} without a price` : `${C.aud(v.cost.total)} batch`}</span></div>
+  <p class="small mute" style="margin:6px 2px 0">${v.cost.missing.length ? `Tap an ingredient below to add its price: ${esc(v.cost.missing.slice(0, 3).join(', '))}${v.cost.missing.length > 3 ? '…' : ''}.` : 'From your prices, based on the share of each pack used.'}</p>
   <div class="row between" style="margin:26px 2px 8px"><h3 style="margin:0">Ingredients</h3>${canBatch ? `<div class="seg" style="width:172px"><button data-a="batch" data-v="0" class="${ui.batch ? '' : 'on'}" style="min-height:28px;font-size:12.5px">Per ${esc(word.length > 7 ? 'serve' : word)}</button><button data-a="batch" data-v="1" class="${ui.batch ? 'on' : ''}" style="min-height:28px;font-size:12.5px">Whole batch</button></div>` : ''}</div>
   <div class="list">${rowsHtml}${taste.length ? `<div class="also">Also: ${esc(taste.join(', '))}</div>` : ''}</div>
-  <p class="small mute" style="margin:6px 2px 0">Tap an ingredient to change the amount or check its price.</p>
+  <p class="small mute" style="margin:6px 2px 0">Tap an ingredient to change the amount or add its price.</p>
   <h3>Method</h3>
   ${(r.firstStep || 1) > 1 ? `<div class="note">The cookbook only prints from step ${r.firstStep} for this recipe. It points readers to a video for the earlier steps.</div>` : ''}
   ${changed || v.servings !== r.servings ? '<p class="small mute" style="margin:0 2px 6px">Highlighted amounts follow your portions. Other numbers are as printed.</p>' : ''}
@@ -372,9 +350,8 @@ function paintItem() {
   const per = (it.q / it.g) * it.perG;
   const ing = it.ingredient;
   const m = ing ? ['kcal', 'p', 'c', 'f'].map((k) => Math.round((it.perG * ing[k]) / 100)) : null;
-  const offers = it.offers ? `<div class="offer-head"><span>Store</span><span>Pack price</span><span>Per ${esc(word.length > 7 ? 'serve' : word)}</span></div>
-    <div class="list" style="margin-top:4px">${it.offers.map((o) => `<div class="offer"><div><span class="name"><i class="dot" style="--c:var(--${o.id})"></i>${o.name}</span></div><input inputmode="decimal" data-p="${esc(ing.id)}" data-s="${o.id}" class="${o.own ? 'own' : ''}" value="${o.pack != null ? o.pack.toFixed(2) : ''}" placeholder="$" aria-label="${o.name} pack price"><span class="used">${C.audSmall(o.perServe)}</span></div>`).join('')}</div>
-    <p class="small mute" style="margin-top:8px">Pack size: ${esc(ing.packLabel)}. Type the pack price from the shelf or your receipt.</p>` : '<p class="small mute" style="margin-top:12px">No price for this one yet.</p>';
+  const e = ing && st.prices[ing.id];
+  const offers = ing && !ing.free ? `<h3>Your price</h3><div class="card" style="padding:4px 14px 12px">${priceForm(ing)}<p class="small mute uprice" style="margin-top:8px">${it.price && e ? `${C.unitPrice(e, ing)} · ${C.audSmall(it.cost?.perServe)} worth per ${esc(word)}` : 'What you paid and how much you got. The app works out what each recipe uses.'}</p></div>` : '';
   sheet(`<h2>${esc(niceName(it))}</h2>${it.text ? `<p class="small mute" style="margin-top:3px">${esc(it.text)}</p>` : ''}
   <div class="row between card" style="margin-top:14px;padding:10px 14px"><span class="small mute">Per ${esc(word)}</span><div class="step"><button data-a="q-" data-i="${it.idx}" aria-label="Less">−</button><input inputmode="decimal" data-q="${it.idx}" value="${C.fmtQty(per)}" aria-label="Amount per ${esc(word)}"><button data-a="q+" data-i="${it.idx}" aria-label="More">+</button><span class="small mute" style="min-width:30px;margin-left:6px">${esc(unitLabel(it.unit))}</span></div></div>
   ${m ? `<p class="small mute num" style="margin:8px 2px 0">This amount: ${m[0]} kcal · ${m[1]}g protein · ${m[2]}g carbs · ${m[3]}g fat</p>` : ''}
@@ -418,9 +395,10 @@ function rateSheet(id, stars = 0) {
 // ---------- Pantry
 const leftText = (n) => (n == null ? '' : n < 0 ? `past its date by ${-n} day${n === -1 ? '' : 's'}` : n === 0 ? 'use today' : n === 1 ? 'use by tomorrow' : n <= 7 ? `${n} days left` : '');
 const shortDate = (key) => { const [y, m, d] = key.split('-').map(Number); return new Date(y, m - 1, d).toLocaleDateString('en-AU', { weekday: 'short', day: 'numeric', month: 'short' }); };
-const UNITS = (ing) => [['g', 'g'], ['kg', 'kg'], ['pack', `packs (${ing?.packLabel || 'pack'})`], ...(ing?.each ? [['pcs', 'pieces']] : [])];
-const toG = (v, unit, ing) => ({ g: v, kg: v * 1000, pack: v * (ing?.pack || 1), pcs: v * (ing?.each || 1) }[unit] ?? v);
-const fromG = (g, unit, ing) => ({ g, kg: g / 1000, pack: g / (ing?.pack || 1), pcs: g / (ing?.each || 1) }[unit] ?? g);
+const packFor = (ing) => (ing && C.priceOf(ing, st.prices)) || { g: ing?.pack || 1, label: ing?.packLabel || 'pack' };
+const UNITS = (ing) => [['g', 'g'], ['kg', 'kg'], ['pack', `packs (${packFor(ing).label})`], ...(ing?.each ? [['pcs', 'pieces']] : [])];
+const toG = (v, unit, ing) => ({ g: v, kg: v * 1000, pack: v * packFor(ing).g, pcs: v * (ing?.each || 1) }[unit] ?? v);
+const fromG = (g, unit, ing) => ({ g, kg: g / 1000, pack: g / packFor(ing).g, pcs: g / (ing?.each || 1) }[unit] ?? g);
 const niceUnit = (ing, g) => (ing?.each && g != null && g < ing.each * 40 ? 'pcs' : g >= 1000 ? 'kg' : 'g');
 const amountOf = (ing, g) => (g == null ? 'Some' : ing?.each && niceUnit(ing, g) === 'pcs' ? `${C.fmtAmount(Math.round((g / ing.each) * 4) / 4, 'each')} ${g / ing.each === 1 ? 'piece' : 'pieces'}` : kg(g));
 function pantryRow(id, e) {
@@ -528,26 +506,21 @@ function planInfo() { return st.plan.map((p) => ({ p, recipe: byId(p.id), adj: a
 function renderShop() {
   const items = planInfo();
   const l = C.shoppingList(items, cat, st.prices, new Set(), st.pantry);
-  if (!items.length && !l.buy.length) { app.innerHTML = `<h1>Shop</h1><div class="empty"><h2>Your plan is empty</h2><p style="margin:8px 0 16px">Add meals and your shopping list builds itself from what you don't already have, with prices for each store.</p><a class="btn main" href="#plan">Plan your week</a></div>`; return; }
-  const mode = st.store;
-  const hdr = [{ id: 'mix', name: 'Cheapest mix', total: l.mix, absent: [] }, ...l.totals.map((t) => ({ id: t.id, name: t.name, total: t.total, absent: t.absent }))];
-  const pick = hdr.find((h) => h.id === mode) || hdr[0];
+  if (!items.length && !l.buy.length) { app.innerHTML = `<h1>Shop</h1><div class="empty"><h2>Your plan is empty</h2><p style="margin:8px 0 16px">Add meals and your shopping list builds itself from what you don't already have, and what it will cost.</p><a class="btn main" href="#plan">Plan your week</a></div>`; return; }
   const groups = {};
   for (const row of l.buy) (groups[row.ingredient.aisle] ||= []).push(row);
   const ticked = l.buy.filter((r) => st.checked[r.ingredient.id]).length;
   const lineHtml = (row) => {
-    const o = mode === 'mix' ? row.best : row.offers.find((x) => x.store === mode);
     const done = st.checked[row.ingredient.id];
-    const others = row.offers.filter((x) => x.store !== o?.store && x.cost != null).map((x) => `${x.name} ${C.aud(x.cost)}`).join(' · ');
-    const costHtml = o?.cost != null ? `<b class="num">${C.aud(o.cost)}</b>` : `<span class="small mute">No price</span>`;
-    return `<div class="shopline"><button class="check ${done ? 'on' : ''}" data-a="tick" data-v="${row.ingredient.id}" aria-label="Got ${esc(row.ingredient.name)}" aria-pressed="${!!done}">${done ? '✓' : ''}</button><div class="grow ${done ? 'done' : ''}"><span class="name">${esc(row.ingredient.name)}</span><div class="small mute">${row.packs > 1 ? `${row.packs} × ` : ''}${esc(row.ingredient.packLabel)} · ${row.recipes.length ? `need ${kg(row.g)}${row.atHome ? `, have ${kg(row.atHome)}` : ''}` : '<span class="hot">running low</span>'}${o?.cost != null && mode === 'mix' ? ` · ${esc(o.name)}` : ''}</div>${others ? `<div class="small mute num">${esc(others)}</div>` : ''}</div><div class="right">${costHtml}${row.recipes.length ? `<div><button class="link" data-a="home" data-v="${row.ingredient.id}">Have it</button></div>` : ''}</div></div>`;
+    const costHtml = row.cost != null ? `<b class="num">${C.aud(row.cost)}</b>` : `<span class="small mute">No price</span>`;
+    return `<div class="shopline"><button class="check ${done ? 'on' : ''}" data-a="tick" data-v="${row.ingredient.id}" aria-label="Got ${esc(row.ingredient.name)}" aria-pressed="${!!done}">${done ? '✓' : ''}</button><div class="grow ${done ? 'done' : ''}"><span class="name">${esc(row.ingredient.name)}</span><div class="small mute">${row.packLabel ? `${row.packs > 1 ? `${row.packs} × ` : ''}${esc(row.packLabel)} · ` : ''}${row.recipes.length ? `need ${kg(row.g)}${row.atHome ? `, have ${kg(row.atHome)}` : ''}` : '<span class="hot">running low</span>'}</div></div><div class="right">${costHtml}${row.recipes.length ? `<div><button class="link" data-a="home" data-v="${row.ingredient.id}">Have it</button></div>` : ''}</div></div>`;
   };
   app.innerHTML = `<h1>Shop</h1>
   ${items.length ? `<h3 style="margin-top:0">This plan</h3>` : '<p class="small mute">No meals planned. These are staples running low in your pantry.</p>'}
   <div class="list" ${items.length ? '' : 'hidden'}>${items.map(({ recipe, adj: a }) => { const v = C.viewRecipe(recipe, a, cat, st.prices); return `<div class="line"><a class="grow" href="#r/${encodeURIComponent(recipe.id)}" style="color:inherit"><b>${esc(recipe.name)}</b><div class="small mute num">${C.fmtQty(v.servings)} ${esc(plural(perWord(recipe), v.servings))} · ${Math.round(v.per.kcal)} kcal each</div></a><button class="link" data-a="unplan" data-id="${esc(recipe.id)}" aria-label="Remove ${esc(recipe.name)}">Remove</button></div>`; }).join('')}</div>
-  <h3>Where to buy</h3>
-  <div class="list">${hdr.map((h) => `<button class="storepick ${h.id === pick.id ? 'on' : ''}" data-a="store" data-v="${h.id}" aria-pressed="${h.id === pick.id}"><span class="radio"></span><span class="grow">${h.id === 'mix' ? '' : `<i class="dot" style="--c:var(--${h.id})"></i>`}${h.name}${h.absent.length ? ` <span class="small mute">· ${h.absent.length} without a price</span>` : ''}</span><b>${C.aud(h.total)}</b></button>`).join('')}</div>
-  <p class="small mute" style="margin:6px 2px 0">Whole packs at the prices you've typed in. Items without a price aren't counted.</p>
+  <h3>Total</h3>
+  <div class="row between card" style="padding:12px 14px"><span>About</span><b class="num" style="font-size:19px">${C.aud(l.total)}</b></div>
+  <p class="small mute" style="margin:6px 2px 0">${l.absent.length ? `${l.absent.length} ${l.absent.length === 1 ? 'item has' : 'items have'} no price yet and ${l.absent.length === 1 ? "isn't" : "aren't"} counted. Add prices in <a href="#prices">Prices</a>.` : 'Whole packs at your prices.'}</p>
   ${Object.entries(groups).map(([a, rs]) => `<h3>${esc(a)}</h3><div class="list">${rs.map(lineHtml).join('')}</div>`).join('')}
   ${l.toTaste.length ? `<h3>Check the cupboard</h3><p class="small mute" style="margin:0 2px">${esc(l.toTaste.map((x) => x.name).join(', '))}</p>` : ''}
   ${l.owned.length ? `<h3>Already at home</h3><div class="list">${l.owned.map((r) => { const e = st.pantry[r.ingredient.id]; return `<div class="line"><div class="grow">${esc(r.ingredient.name)}<div class="small mute">${e?.g == null ? `Using ${kg(r.g)} · amount not entered` : `Using ${kg(r.g)} of ${kg(e.g)}`}</div></div>${e?.g == null ? `<button class="link" data-a="home" data-v="${r.ingredient.id}">Need it</button>` : ''}</div>`; }).join('')}</div>` : ''}
@@ -558,40 +531,47 @@ function renderShop() {
 
 // ---------- Prices
 const pq = { q: '' };
-const pricedIds = () => Object.keys(st.prices).filter((id) => cat.has(id) && Object.keys(st.prices[id] || {}).length);
+const pricedIds = () => Object.keys(st.prices).filter((id) => cat.has(id) && st.prices[id]?.price != null);
+// One price: what you paid and how much it bought.
+function priceForm(ing, pre = '') {
+  const e = (ing && st.prices[ing.id]) || {};
+  const unit = e.unit || C.defaultPriceUnit(ing);
+  const id = (k) => (pre ? `id="${pre}${k}"` : '');
+  return `<div class="priceform" ${ing && !pre ? `data-ing="${esc(ing.id)}"` : ''}><label><span>Price</span><input ${id('price')} data-pf="price" inputmode="decimal" placeholder="$" value="${e.price != null ? e.price.toFixed(2) : ''}"></label><label><span>For</span><input ${id('amt')} data-pf="amount" inputmode="decimal" placeholder="e.g. 500" value="${e.amount != null ? C.fmtQty(e.amount) : ''}"></label><label><span>Unit</span><select ${id('unit')} data-pf="unit">${C.PRICE_UNITS.map(([v, n]) => `<option value="${v}" ${v === unit ? 'selected' : ''}>${n}</option>`).join('')}</select></label></div>`;
+}
 function renderPrices() {
   const ids = pricedIds();
   const head = `<button class="back" data-a="back">‹ You</button><div class="row between"><h1>Prices</h1><button class="btn" data-a="priceadd">Add</button></div>`;
-  if (!ids.length) { app.innerHTML = `${head}<div class="empty"><h2>No prices yet</h2><p style="margin:8px 0 16px">Add what you pay, from the shelf or your receipt. Recipes and your shopping list use these.</p><button class="btn main" data-a="priceadd">Add a price</button><p class="small" style="margin-top:14px">You can also tap any ingredient on a recipe to price it.</p></div>`; return; }
-  app.innerHTML = `${head}<p class="mute small">Pack prices you've added. Change one and every recipe updates. Leave a store blank if you don't shop there.</p>
+  if (!ids.length) { app.innerHTML = `${head}<div class="empty"><h2>No prices yet</h2><p style="margin:8px 0 16px">Add what you paid and how much you got, like $8 for 500 g. Recipes and your shopping list use these.</p><button class="btn main" data-a="priceadd">Add a price</button><p class="small" style="margin-top:14px">You can also tap any ingredient on a recipe to price it.</p></div>`; return; }
+  app.innerHTML = `${head}<p class="mute small">What you paid and how much you got. Change one and every recipe updates.</p>
   ${ids.length > 8 ? `<input id="pq" type="search" style="margin-top:12px" placeholder="Search your prices" aria-label="Search your prices" value="${esc(pq.q)}">` : ''}<div id="pres" class="lines" style="margin-top:10px"></div>`;
   paintPrices();
 }
 function paintPrices() {
   const q = pq.q.trim().toLowerCase();
-  $('#pres').innerHTML = pricedIds().map((id) => cat.get(id)).filter((r) => !q || r.name.toLowerCase().includes(q)).sort((a, b) => a.name.localeCompare(b.name)).map((r) => `<div><div class="card" style="margin-bottom:8px;padding:12px 14px"><div class="row between"><span><span class="name">${esc(r.name)}</span> <span class="small mute">${esc(r.packLabel)}</span></span><button class="link" data-a="priceoff" data-v="${esc(r.id)}">Remove</button></div><div class="prices">${C.STORES.map((s) => { const p = C.priceOf(r, s.id, st.prices); return `<div><label>${s.name}<input inputmode="decimal" data-p="${r.id}" data-s="${s.id}" class="${p?.own ? 'own' : ''}" value="${p ? p.price.toFixed(2) : ''}" placeholder="$"></label></div>`; }).join('')}</div></div></div>`).join('') || '<p class="empty">No prices match.</p>';
+  $('#pres').innerHTML = pricedIds().map((id) => cat.get(id)).filter((r) => !q || r.name.toLowerCase().includes(q)).sort((a, b) => a.name.localeCompare(b.name)).map((r) => `<div><div class="card" style="margin-bottom:8px;padding:12px 14px"><div class="row between"><span><span class="name">${esc(r.name)}</span> <span class="small mute">${esc(r.packLabel)}</span></span><button class="link" data-a="priceoff" data-v="${esc(r.id)}">Remove</button></div>${priceForm(r)}<p class="small mute uprice" style="margin-top:6px">${esc(C.unitPrice(st.prices[r.id], r) || '')}</p></div></div>`).join('') || '<p class="empty">No prices match.</p>';
 }
 function priceSheet() {
   const taken = new Set(pricedIds());
   sheet(`<h2>Add a price</h2>
   <label class="field"><span>Item</span><input id="pa-name" list="pa-list" placeholder="Start typing, e.g. chicken" autocomplete="off"></label><datalist id="pa-list">${rows.filter((r) => r.id !== 'water' && !taken.has(r.id)).map((r) => `<option value="${esc(r.name)}">`).join('')}</datalist>
-  <p class="small mute" id="pa-pack" style="margin-top:5px">Price for the whole pack, at the stores you use.</p>
-  <div class="prices">${C.STORES.map((s) => `<div><label>${s.name}<input id="pa-${s.id}" inputmode="decimal" placeholder="$"></label></div>`).join('')}</div>
+  ${priceForm(null, 'pa-')}
+  <p class="small mute" style="margin-top:6px">What you paid, and how much was in it. For example $8 for 500 g, $3 for 2 L, or $6 for 12 pieces.</p>
   <button class="btn main wide" style="margin-top:16px" data-a="pricesave">Save</button><button class="btn quiet wide" data-a="close">Cancel</button>`);
 }
 function savePrice() {
   const q = $('#pa-name').value.trim().toLowerCase();
   const ing = q && (rows.find((r) => r.name.toLowerCase() === q) || rows.find((r) => r.id !== 'water' && r.name.toLowerCase().includes(q)));
   if (!ing) { toast('Pick an item from the list'); return; }
-  const got = {};
-  for (const s of C.STORES) { const v = parseFloat($(`#pa-${s.id}`).value); if (Number.isFinite(v) && v >= 0) got[s.id] = { price: v, at: Date.now() }; }
-  if (!Object.keys(got).length) { toast('Type a price for at least one store'); return; }
-  st.prices[ing.id] = { ...(st.prices[ing.id] || {}), ...got };
+  const price = parseFloat($('#pa-price').value), amount = parseFloat($('#pa-amt').value);
+  if (!(price >= 0)) { toast('Type the price'); return; }
+  if (!(amount > 0)) { toast('Type how much you got'); return; }
+  st.prices[ing.id] = { price, amount, unit: $('#pa-unit').value, at: Date.now() };
   persist(); closeSheet(); render(); toast(`${ing.name} priced`);
 }
 
 // ---------- You
-const pricedCount = () => Object.values(st.prices).filter((o) => o && Object.keys(o).length).length;
+const pricedCount = () => pricedIds().length;
 function renderYou() {
   const t = st.target;
   const n = (k, label) => `<label class="field"><span>${label}</span><input inputmode="numeric" data-t="${k}" value="${t[k]}"></label>`;
@@ -697,7 +677,7 @@ $('#file').addEventListener('change', async (e) => {
     const data = JSON.parse(await file.text());
     if (fileMode === 'restore') {
       if (data.format !== 'meals-backup' || !data.state) throw new Error('That file is not a Meals backup.');
-      Object.assign(st, blank(), data.state); migrate(); recipes = data.recipes || []; persist(); save(KR, recipes); toast('Backup restored');
+      Object.assign(st, blank(), data.state); migrate(); st.prices = C.migratePrices(st.prices, cat); recipes = data.recipes || []; persist(); save(KR, recipes); toast('Backup restored');
     } else {
       const incoming = C.readPack(data);
       const ids = new Set(incoming.map((r) => r.id));
@@ -740,12 +720,11 @@ const A = {
   reset: () => { const id = decodeURIComponent(route()[1]); delete st.adjust[id]; persist(); render(); },
   fit: () => { const id = decodeURIComponent(route()[1]); const a = C.fitToTarget(byId(id), adj(id), cat, C.perMealTarget(st.target), st.prices); st.adjust[id] = a; persist(); render(); toast('Portions adjusted to your target'); },
   del: (e) => { recipes = recipes.filter((r) => r.id !== e.dataset.id); save(KR, recipes); location.hash = '#recipes'; },
-  store: (e) => { st.store = e.dataset.v; persist(); render(); },
   tick: (e) => { const v = e.dataset.v; if (st.checked[v]) delete st.checked[v]; else st.checked[v] = 1; persist(); render(); },
   home: (e) => { const v = e.dataset.v; const cur = st.pantry[v]; if (cur && cur.g == null) { if (cur.min) st.pantry[v] = { ...cur, g: 0 }; else delete st.pantry[v]; } else st.pantry[v] = { ...(cur || {}), g: null }; persist(); render(); },
   stock: () => {
     const l = window.__list; let n = 0;
-    for (const row of l.buy) { const id = row.ingredient.id; if (!st.checked[id]) continue; st.pantry = C.addToPantry(st.pantry, row.ingredient, row.packs * row.ingredient.pack, today()); delete st.checked[id]; n++; }
+    for (const row of l.buy) { const id = row.ingredient.id; if (!st.checked[id]) continue; st.pantry = C.addToPantry(st.pantry, row.ingredient, row.packs * row.packG, today()); delete st.checked[id]; n++; }
     persist(); render(); toast(`${n} ${n === 1 ? 'item' : 'items'} added to pantry`);
   },
   padd: () => pantrySheet(null),
@@ -787,7 +766,7 @@ const A = {
   clearticks: () => { st.checked = {}; persist(); render(); },
   copy: async () => {
     const l = window.__list;
-    const lines = l.buy.map((r) => { const o = st.store === 'mix' ? r.best : r.offers.find((x) => x.store === st.store); return `${r.packs > 1 ? `${r.packs} x ` : ''}${r.ingredient.name} (${r.ingredient.packLabel})${o?.cost != null ? ` ${C.aud(o.cost)}${st.store === 'mix' ? ` ${o.name}` : ''}` : ''}`; });
+    const lines = l.buy.map((r) => `${r.packs > 1 ? `${r.packs} x ` : ''}${r.ingredient.name}${r.packLabel ? ` (${r.packLabel})` : ''}${r.cost != null ? ` ${C.aud(r.cost)}` : ''}`);
     try { await navigator.clipboard.writeText(lines.join('\n')); toast('List copied'); } catch { toast("Couldn't copy on this browser"); }
   },
   calc: calcSheet,
@@ -811,7 +790,7 @@ document.addEventListener('input', (e) => {
   if (e.target.id === 'pq') { pq.q = e.target.value; paintPrices(); }
   if (e.target.id === 'pa-name') {
     const ing = rows.find((r) => r.name.toLowerCase() === e.target.value.trim().toLowerCase());
-    if (ing) $('#pa-pack').textContent = `Price for one ${ing.packLabel} pack, at the stores you use.`;
+    if (ing) $('#pa-unit').value = C.defaultPriceUnit(ing);
   }
   if (e.target.id === 'pi-name') {
     const ing = rows.find((r) => r.name.toLowerCase() === e.target.value.trim().toLowerCase());
@@ -832,10 +811,18 @@ document.addEventListener('change', (e) => {
     if (Number.isFinite(v) && v >= 0) setQty(id, i, v, r, it); else render();
   }
   if (t.dataset.t) { const v = parseFloat(t.value); if (Number.isFinite(v) && v > 0) { st.target[t.dataset.t] = v; persist(); } else t.value = st.target[t.dataset.t]; }
-  if (t.dataset.p) {
-    const id = t.dataset.p, s = t.dataset.s, v = parseFloat(t.value);
-    if (Number.isFinite(v) && v >= 0) { ((st.prices[id] ||= {})[s] = { price: v, at: Date.now() }); t.classList.add('own'); t.value = v.toFixed(2); persist(); toast('Price saved'); if (route()[0] === 'r') render(); }
-    else if (t.value.trim() === '') { if (st.prices[id]) delete st.prices[id][s]; persist(); const p = C.priceOf(cat.get(id), s, st.prices); t.value = p ? p.price.toFixed(2) : ''; t.classList.remove('own'); if (route()[0] === 'r') render(); }
+  if (t.dataset.pf) {
+    const box = t.closest('[data-ing]');
+    if (!box) return;
+    const id = box.dataset.ing, f = (k) => box.querySelector(`[data-pf="${k}"]`);
+    const price = parseFloat(f('price').value), amount = parseFloat(f('amount').value);
+    if (f('price').value.trim() === '' && f('amount').value.trim() === '') { if (!st.prices[id]) return; delete st.prices[id]; toast('Price removed'); }
+    else if (price >= 0 && amount > 0) { st.prices[id] = { price, amount, unit: f('unit').value, at: Date.now() }; toast('Price saved'); }
+    else return;
+    persist();
+    const u = box.parentElement.querySelector('.uprice');
+    if (u) u.textContent = C.unitPrice(st.prices[id], cat.get(id)) || '';
+    if (route()[0] === 'r') render();
   }
 });
 window.__meals = { st, get recipes() { return recipes; }, set recipes(v) { recipes = v; save(KR, recipes); render(); } };
@@ -846,6 +833,7 @@ async function boot() {
   data ||= load(KC, null);
   if (!data) { app.innerHTML = '<div class="empty"><h2>Could not load</h2><p>Check your connection and try again.</p></div>'; return; }
   rows = data.ingredients; cat = C.indexCatalogue(rows);
+  st.prices = C.migratePrices(st.prices, cat); persist();
   if (!st.onboarded) { ob = 'style'; renderOb(); }
   render();
 }

@@ -14,12 +14,7 @@
 "serving": null,
 "staple": false,
 "pack": 500,
-"packLabel": "500g frozen",
-"prices": {
-"aldi": null,
-"coles": null,
-"woolies": null
-}
+"packLabel": "500g frozen"
 },
 {
 "id": "black_beans",
@@ -35,12 +30,7 @@
 "serving": null,
 "staple": false,
 "pack": 400,
-"packLabel": "400g can",
-"prices": {
-"aldi": null,
-"coles": null,
-"woolies": null
-}
+"packLabel": "400g can"
 },
 {
 "id": "frozen_veg",
@@ -56,12 +46,7 @@
 "serving": null,
 "staple": false,
 "pack": 500,
-"packLabel": "500g",
-"prices": {
-"aldi": null,
-"coles": null,
-"woolies": null
-}
+"packLabel": "500g"
 },
 {
 "id": "grapes",
@@ -77,12 +62,7 @@
 "serving": null,
 "staple": false,
 "pack": 1000,
-"packLabel": "1kg",
-"prices": {
-"aldi": null,
-"coles": null,
-"woolies": null
-}
+"packLabel": "1kg"
 },
 {
 "id": "ice_cream",
@@ -98,12 +78,7 @@
 "serving": 100,
 "staple": false,
 "pack": 473,
-"packLabel": "473ml tub",
-"prices": {
-"aldi": null,
-"coles": null,
-"woolies": null
-}
+"packLabel": "473ml tub"
 },
 {
 "id": "water",
@@ -120,11 +95,7 @@
 "staple": true,
 "pack": 1000,
 "packLabel": "tap",
-"prices": {
-"aldi": 0,
-"coles": 0,
-"woolies": 0
-}
+"free": true
 },
 {
 "id": "chicken_cooked",
@@ -140,12 +111,7 @@
 "serving": null,
 "staple": false,
 "pack": 400,
-"packLabel": "400g slow-cooked pack",
-"prices": {
-"aldi": null,
-"coles": null,
-"woolies": null
-}
+"packLabel": "400g slow-cooked pack"
 },
 {
 "id": "chicken_mince",
@@ -161,12 +127,7 @@
 "serving": null,
 "staple": false,
 "pack": 500,
-"packLabel": "500g",
-"prices": {
-"aldi": null,
-"coles": null,
-"woolies": null
-}
+"packLabel": "500g"
 },
 {
 "id": "turkey_mince",
@@ -182,12 +143,7 @@
 "serving": null,
 "staple": false,
 "pack": 400,
-"packLabel": "400g",
-"prices": {
-"aldi": null,
-"coles": null,
-"woolies": null
-}
+"packLabel": "400g"
 },
 {
 "id": "chicken_thigh",
@@ -203,12 +159,7 @@
 "serving": null,
 "staple": false,
 "pack": 1000,
-"packLabel": "1kg",
-"prices": {
-"aldi": null,
-"coles": null,
-"woolies": null
-}
+"packLabel": "1kg"
 },
 {
 "id": "chicken_tenders",
@@ -224,12 +175,7 @@
 "serving": null,
 "staple": false,
 "pack": 1000,
-"packLabel": "1kg",
-"prices": {
-"aldi": null,
-"coles": null,
-"woolies": null
-}
+"packLabel": "1kg"
 },
 {
 "id": "chicken_breast",
@@ -245,12 +191,7 @@
 "serving": null,
 "staple": false,
 "pack": 1000,
-"packLabel": "1kg",
-"prices": {
-"aldi": null,
-"coles": null,
-"woolies": null
-}
+"packLabel": "1kg"
 },
 {
 "id": "beef_extra_lean",
@@ -266,12 +207,7 @@
 "serving": null,
 "staple": false,
 "pack": 500,
-"packLabel": "500g",
-"prices": {
-"aldi": null,
-"coles": null,
-"woolies": null
-}
+"packLabel": "500g"
 },
 {
 "id": "beef_lean",
@@ -287,12 +223,7 @@
 "serving": null,
 "staple": false,
 "pack": 500,
-"packLabel": "500g",
-"prices": {
-"aldi": null,
-"coles": null,
-"woolies": null
-}
+"packLabel": "500g"
 },
 {
 "id": "beef_strips",
@@ -308,12 +239,7 @@
 "serving": null,
 "staple": false,
 "pack": 500,
-"packLabel": "500g",
-"prices": {
-"aldi": null,
-"coles": null,
-"woolies": null
-}
+"packLabel": "500g"
 },
 {
 "id": "chipolatas",
@@ -329,12 +255,7 @@
 "serving": null,
 "staple": false,
 "pack": 400,
-"packLabel": "400g",
-"prices": {
-"aldi": null,
-"coles": null,
-"woolies": null
-}
+"packLabel": "400g"
 },
 {
 "id": "prawns",
@@ -350,12 +271,7 @@
 "serving": null,
 "staple": false,
 "pack": 500,
-"packLabel": "500g frozen",
-"prices": {
-"aldi": null,
-"coles": null,
-"woolies": null
-}
+"packLabel": "500g frozen"
 },
 {
 "id": "tuna_chilli",
@@ -371,12 +287,7 @@
 "serving": null,
 "staple": false,
 "pack": 95,
-"packLabel": "95g can",
-"prices": {
-"aldi": null,
-"coles": null,
-"woolies": null
-}
+"packLabel": "95g can"
 },
 {
 "id": "tuna",
@@ -392,12 +303,7 @@
 "serving": null,
 "staple": false,
 "pack": 95,
-"packLabel": "95g can",
-"prices": {
-"aldi": null,
-"coles": null,
-"woolies": null
-}
+"packLabel": "95g can"
 },
 {
 "id": "bacon_diced",
@@ -413,12 +319,7 @@
 "serving": null,
 "staple": false,
 "pack": 200,
-"packLabel": "200g",
-"prices": {
-"aldi": null,
-"coles": null,
-"woolies": null
-}
+"packLabel": "200g"
 },
 {
 "id": "bacon",
@@ -434,12 +335,7 @@
 "serving": null,
 "staple": false,
 "pack": 250,
-"packLabel": "250g",
-"prices": {
-"aldi": null,
-"coles": null,
-"woolies": null
-}
+"packLabel": "250g"
 },
 {
 "id": "ham",
@@ -455,12 +351,7 @@
 "serving": null,
 "staple": false,
 "pack": 200,
-"packLabel": "200g",
-"prices": {
-"aldi": null,
-"coles": null,
-"woolies": null
-}
+"packLabel": "200g"
 },
 {
 "id": "chorizo",
@@ -476,12 +367,7 @@
 "serving": null,
 "staple": false,
 "pack": 100,
-"packLabel": "100g",
-"prices": {
-"aldi": null,
-"coles": null,
-"woolies": null
-}
+"packLabel": "100g"
 },
 {
 "id": "egg_white",
@@ -497,12 +383,7 @@
 "serving": null,
 "staple": false,
 "pack": 500,
-"packLabel": "500ml",
-"prices": {
-"aldi": null,
-"coles": null,
-"woolies": null
-}
+"packLabel": "500ml"
 },
 {
 "id": "egg",
@@ -518,12 +399,7 @@
 "serving": null,
 "staple": false,
 "pack": 700,
-"packLabel": "dozen",
-"prices": {
-"aldi": null,
-"coles": null,
-"woolies": null
-}
+"packLabel": "dozen"
 },
 {
 "id": "milk",
@@ -539,12 +415,7 @@
 "serving": null,
 "staple": false,
 "pack": 2000,
-"packLabel": "2L",
-"prices": {
-"aldi": null,
-"coles": null,
-"woolies": null
-}
+"packLabel": "2L"
 },
 {
 "id": "almond_milk",
@@ -560,12 +431,7 @@
 "serving": null,
 "staple": false,
 "pack": 1000,
-"packLabel": "1L",
-"prices": {
-"aldi": null,
-"coles": null,
-"woolies": null
-}
+"packLabel": "1L"
 },
 {
 "id": "protein_yoghurt",
@@ -581,12 +447,7 @@
 "serving": null,
 "staple": false,
 "pack": 700,
-"packLabel": "700g tub",
-"prices": {
-"aldi": null,
-"coles": null,
-"woolies": null
-}
+"packLabel": "700g tub"
 },
 {
 "id": "greek_yoghurt",
@@ -602,12 +463,7 @@
 "serving": null,
 "staple": false,
 "pack": 1000,
-"packLabel": "1kg tub",
-"prices": {
-"aldi": null,
-"coles": null,
-"woolies": null
-}
+"packLabel": "1kg tub"
 },
 {
 "id": "cottage",
@@ -623,12 +479,7 @@
 "serving": null,
 "staple": false,
 "pack": 500,
-"packLabel": "500g",
-"prices": {
-"aldi": null,
-"coles": null,
-"woolies": null
-}
+"packLabel": "500g"
 },
 {
 "id": "laughing_cow",
@@ -644,12 +495,7 @@
 "serving": 17.5,
 "staple": false,
 "pack": 140,
-"packLabel": "8 wedges",
-"prices": {
-"aldi": null,
-"coles": null,
-"woolies": null
-}
+"packLabel": "8 wedges"
 },
 {
 "id": "cream_cheese",
@@ -665,12 +511,7 @@
 "serving": null,
 "staple": false,
 "pack": 250,
-"packLabel": "250g",
-"prices": {
-"aldi": null,
-"coles": null,
-"woolies": null
-}
+"packLabel": "250g"
 },
 {
 "id": "sour_cream",
@@ -686,12 +527,7 @@
 "serving": null,
 "staple": false,
 "pack": 300,
-"packLabel": "300ml",
-"prices": {
-"aldi": null,
-"coles": null,
-"woolies": null
-}
+"packLabel": "300ml"
 },
 {
 "id": "thick_cream",
@@ -707,12 +543,7 @@
 "serving": null,
 "staple": false,
 "pack": 300,
-"packLabel": "300ml",
-"prices": {
-"aldi": null,
-"coles": null,
-"woolies": null
-}
+"packLabel": "300ml"
 },
 {
 "id": "whip_cream",
@@ -728,12 +559,7 @@
 "serving": null,
 "staple": false,
 "pack": 250,
-"packLabel": "250g can",
-"prices": {
-"aldi": null,
-"coles": null,
-"woolies": null
-}
+"packLabel": "250g can"
 },
 {
 "id": "parmesan",
@@ -749,12 +575,7 @@
 "serving": null,
 "staple": false,
 "pack": 200,
-"packLabel": "200g block",
-"prices": {
-"aldi": null,
-"coles": null,
-"woolies": null
-}
+"packLabel": "200g block"
 },
 {
 "id": "bocconcini",
@@ -770,12 +591,7 @@
 "serving": null,
 "staple": false,
 "pack": 200,
-"packLabel": "200g",
-"prices": {
-"aldi": null,
-"coles": null,
-"woolies": null
-}
+"packLabel": "200g"
 },
 {
 "id": "fresh_mozz",
@@ -791,12 +607,7 @@
 "serving": null,
 "staple": false,
 "pack": 200,
-"packLabel": "200g",
-"prices": {
-"aldi": null,
-"coles": null,
-"woolies": null
-}
+"packLabel": "200g"
 },
 {
 "id": "fetta",
@@ -812,12 +623,7 @@
 "serving": null,
 "staple": false,
 "pack": 200,
-"packLabel": "200g",
-"prices": {
-"aldi": null,
-"coles": null,
-"woolies": null
-}
+"packLabel": "200g"
 },
 {
 "id": "string_cheese",
@@ -833,12 +639,7 @@
 "serving": null,
 "staple": false,
 "pack": 160,
-"packLabel": "8 pack",
-"prices": {
-"aldi": null,
-"coles": null,
-"woolies": null
-}
+"packLabel": "8 pack"
 },
 {
 "id": "cheese_slice",
@@ -854,12 +655,7 @@
 "serving": null,
 "staple": false,
 "pack": 500,
-"packLabel": "30 slices",
-"prices": {
-"aldi": null,
-"coles": null,
-"woolies": null
-}
+"packLabel": "30 slices"
 },
 {
 "id": "light_cheese",
@@ -875,12 +671,7 @@
 "serving": null,
 "staple": false,
 "pack": 500,
-"packLabel": "500g",
-"prices": {
-"aldi": null,
-"coles": null,
-"woolies": null
-}
+"packLabel": "500g"
 },
 {
 "id": "nuttelex",
@@ -896,12 +687,7 @@
 "serving": null,
 "staple": false,
 "pack": 500,
-"packLabel": "500g",
-"prices": {
-"aldi": null,
-"coles": null,
-"woolies": null
-}
+"packLabel": "500g"
 },
 {
 "id": "wrap",
@@ -917,12 +703,7 @@
 "serving": null,
 "staple": false,
 "pack": 320,
-"packLabel": "8 pack",
-"prices": {
-"aldi": null,
-"coles": null,
-"woolies": null
-}
+"packLabel": "8 pack"
 },
 {
 "id": "bread",
@@ -938,12 +719,7 @@
 "serving": 35,
 "staple": false,
 "pack": 700,
-"packLabel": "loaf",
-"prices": {
-"aldi": null,
-"coles": null,
-"woolies": null
-}
+"packLabel": "loaf"
 },
 {
 "id": "brioche",
@@ -959,12 +735,7 @@
 "serving": null,
 "staple": false,
 "pack": 280,
-"packLabel": "4 pack",
-"prices": {
-"aldi": null,
-"coles": null,
-"woolies": null
-}
+"packLabel": "4 pack"
 },
 {
 "id": "burger_thin",
@@ -980,12 +751,7 @@
 "serving": 40,
 "staple": false,
 "pack": 240,
-"packLabel": "6 pack",
-"prices": {
-"aldi": null,
-"coles": null,
-"woolies": null
-}
+"packLabel": "6 pack"
 },
 {
 "id": "muffin",
@@ -1001,12 +767,7 @@
 "serving": null,
 "staple": false,
 "pack": 400,
-"packLabel": "6 pack",
-"prices": {
-"aldi": null,
-"coles": null,
-"woolies": null
-}
+"packLabel": "6 pack"
 },
 {
 "id": "hotdog_roll",
@@ -1022,12 +783,7 @@
 "serving": null,
 "staple": false,
 "pack": 340,
-"packLabel": "4 pack",
-"prices": {
-"aldi": null,
-"coles": null,
-"woolies": null
-}
+"packLabel": "4 pack"
 },
 {
 "id": "soft_roll",
@@ -1043,12 +799,7 @@
 "serving": null,
 "staple": false,
 "pack": 280,
-"packLabel": "4 pack",
-"prices": {
-"aldi": null,
-"coles": null,
-"woolies": null
-}
+"packLabel": "4 pack"
 },
 {
 "id": "lebanese",
@@ -1064,12 +815,7 @@
 "serving": null,
 "staple": false,
 "pack": 400,
-"packLabel": "5 pack",
-"prices": {
-"aldi": null,
-"coles": null,
-"woolies": null
-}
+"packLabel": "5 pack"
 },
 {
 "id": "pizza_base",
@@ -1085,12 +831,7 @@
 "serving": null,
 "staple": false,
 "pack": 200,
-"packLabel": "2 pack",
-"prices": {
-"aldi": null,
-"coles": null,
-"woolies": null
-}
+"packLabel": "2 pack"
 },
 {
 "id": "taco_shell",
@@ -1106,12 +847,7 @@
 "serving": null,
 "staple": false,
 "pack": 156,
-"packLabel": "12 pack",
-"prices": {
-"aldi": null,
-"coles": null,
-"woolies": null
-}
+"packLabel": "12 pack"
 },
 {
 "id": "corn_thin",
@@ -1127,12 +863,7 @@
 "serving": null,
 "staple": false,
 "pack": 150,
-"packLabel": "25 pack",
-"prices": {
-"aldi": null,
-"coles": null,
-"woolies": null
-}
+"packLabel": "25 pack"
 },
 {
 "id": "corn_chips",
@@ -1148,12 +879,7 @@
 "serving": null,
 "staple": false,
 "pack": 200,
-"packLabel": "200g",
-"prices": {
-"aldi": null,
-"coles": null,
-"woolies": null
-}
+"packLabel": "200g"
 },
 {
 "id": "rice_mex",
@@ -1169,12 +895,7 @@
 "serving": null,
 "staple": false,
 "pack": 250,
-"packLabel": "250g pouch",
-"prices": {
-"aldi": null,
-"coles": null,
-"woolies": null
-}
+"packLabel": "250g pouch"
 },
 {
 "id": "rice_dry",
@@ -1190,12 +911,7 @@
 "serving": null,
 "staple": false,
 "pack": 1000,
-"packLabel": "1kg",
-"prices": {
-"aldi": null,
-"coles": null,
-"woolies": null
-}
+"packLabel": "1kg"
 },
 {
 "id": "rice_cooked",
@@ -1211,12 +927,7 @@
 "serving": null,
 "staple": false,
 "pack": 2500,
-"packLabel": "1kg dry = about 2.5kg cooked",
-"prices": {
-"aldi": null,
-"coles": null,
-"woolies": null
-}
+"packLabel": "1kg dry = about 2.5kg cooked"
 },
 {
 "id": "protein_pasta",
@@ -1232,12 +943,7 @@
 "serving": null,
 "staple": false,
 "pack": 250,
-"packLabel": "250g",
-"prices": {
-"aldi": null,
-"coles": null,
-"woolies": null
-}
+"packLabel": "250g"
 },
 {
 "id": "lasagne",
@@ -1253,12 +959,7 @@
 "serving": null,
 "staple": false,
 "pack": 250,
-"packLabel": "250g",
-"prices": {
-"aldi": null,
-"coles": null,
-"woolies": null
-}
+"packLabel": "250g"
 },
 {
 "id": "noodles",
@@ -1274,12 +975,7 @@
 "serving": null,
 "staple": false,
 "pack": 375,
-"packLabel": "375g",
-"prices": {
-"aldi": null,
-"coles": null,
-"woolies": null
-}
+"packLabel": "375g"
 },
 {
 "id": "pasta",
@@ -1295,12 +991,7 @@
 "serving": null,
 "staple": false,
 "pack": 500,
-"packLabel": "500g",
-"prices": {
-"aldi": null,
-"coles": null,
-"woolies": null
-}
+"packLabel": "500g"
 },
 {
 "id": "potato",
@@ -1316,12 +1007,7 @@
 "serving": null,
 "staple": false,
 "pack": 2000,
-"packLabel": "2kg bag",
-"prices": {
-"aldi": null,
-"coles": null,
-"woolies": null
-}
+"packLabel": "2kg bag"
 },
 {
 "id": "oats",
@@ -1337,12 +1023,7 @@
 "serving": null,
 "staple": false,
 "pack": 1000,
-"packLabel": "1kg",
-"prices": {
-"aldi": null,
-"coles": null,
-"woolies": null
-}
+"packLabel": "1kg"
 },
 {
 "id": "oat_flour",
@@ -1358,12 +1039,7 @@
 "serving": null,
 "staple": false,
 "pack": 1000,
-"packLabel": "1kg (blend oats)",
-"prices": {
-"aldi": null,
-"coles": null,
-"woolies": null
-}
+"packLabel": "1kg (blend oats)"
 },
 {
 "id": "sr_flour",
@@ -1379,12 +1055,7 @@
 "serving": null,
 "staple": false,
 "pack": 1000,
-"packLabel": "1kg",
-"prices": {
-"aldi": null,
-"coles": null,
-"woolies": null
-}
+"packLabel": "1kg"
 },
 {
 "id": "plain_flour",
@@ -1400,12 +1071,7 @@
 "serving": null,
 "staple": false,
 "pack": 1000,
-"packLabel": "1kg",
-"prices": {
-"aldi": null,
-"coles": null,
-"woolies": null
-}
+"packLabel": "1kg"
 },
 {
 "id": "coconut_flour",
@@ -1421,12 +1087,7 @@
 "serving": null,
 "staple": false,
 "pack": 500,
-"packLabel": "500g",
-"prices": {
-"aldi": null,
-"coles": null,
-"woolies": null
-}
+"packLabel": "500g"
 },
 {
 "id": "cornflour",
@@ -1442,12 +1103,7 @@
 "serving": null,
 "staple": false,
 "pack": 300,
-"packLabel": "300g",
-"prices": {
-"aldi": null,
-"coles": null,
-"woolies": null
-}
+"packLabel": "300g"
 },
 {
 "id": "corn_flakes",
@@ -1463,12 +1119,7 @@
 "serving": null,
 "staple": false,
 "pack": 380,
-"packLabel": "380g",
-"prices": {
-"aldi": null,
-"coles": null,
-"woolies": null
-}
+"packLabel": "380g"
 },
 {
 "id": "milo_cereal",
@@ -1484,12 +1135,7 @@
 "serving": null,
 "staple": false,
 "pack": 350,
-"packLabel": "350g",
-"prices": {
-"aldi": null,
-"coles": null,
-"woolies": null
-}
+"packLabel": "350g"
 },
 {
 "id": "rice_puffs",
@@ -1505,12 +1151,7 @@
 "serving": null,
 "staple": false,
 "pack": 200,
-"packLabel": "200g",
-"prices": {
-"aldi": null,
-"coles": null,
-"woolies": null
-}
+"packLabel": "200g"
 },
 {
 "id": "panko",
@@ -1526,12 +1167,7 @@
 "serving": null,
 "staple": false,
 "pack": 220,
-"packLabel": "220g",
-"prices": {
-"aldi": null,
-"coles": null,
-"woolies": null
-}
+"packLabel": "220g"
 },
 {
 "id": "tomato_can",
@@ -1547,12 +1183,7 @@
 "serving": null,
 "staple": false,
 "pack": 400,
-"packLabel": "400g can",
-"prices": {
-"aldi": null,
-"coles": null,
-"woolies": null
-}
+"packLabel": "400g can"
 },
 {
 "id": "passata",
@@ -1568,12 +1199,7 @@
 "serving": null,
 "staple": false,
 "pack": 700,
-"packLabel": "700g",
-"prices": {
-"aldi": null,
-"coles": null,
-"woolies": null
-}
+"packLabel": "700g"
 },
 {
 "id": "tomato_paste",
@@ -1589,12 +1215,7 @@
 "serving": null,
 "staple": false,
 "pack": 140,
-"packLabel": "140g",
-"prices": {
-"aldi": null,
-"coles": null,
-"woolies": null
-}
+"packLabel": "140g"
 },
 {
 "id": "pasta_sauce",
@@ -1610,12 +1231,7 @@
 "serving": null,
 "staple": false,
 "pack": 500,
-"packLabel": "500g jar",
-"prices": {
-"aldi": null,
-"coles": null,
-"woolies": null
-}
+"packLabel": "500g jar"
 },
 {
 "id": "pizza_sauce",
@@ -1631,12 +1247,7 @@
 "serving": null,
 "staple": false,
 "pack": 400,
-"packLabel": "400g",
-"prices": {
-"aldi": null,
-"coles": null,
-"woolies": null
-}
+"packLabel": "400g"
 },
 {
 "id": "corn",
@@ -1652,12 +1263,7 @@
 "serving": null,
 "staple": false,
 "pack": 420,
-"packLabel": "420g can",
-"prices": {
-"aldi": null,
-"coles": null,
-"woolies": null
-}
+"packLabel": "420g can"
 },
 {
 "id": "broth",
@@ -1673,12 +1279,7 @@
 "serving": null,
 "staple": false,
 "pack": 1000,
-"packLabel": "1L",
-"prices": {
-"aldi": null,
-"coles": null,
-"woolies": null
-}
+"packLabel": "1L"
 },
 {
 "id": "sundried",
@@ -1694,12 +1295,7 @@
 "serving": null,
 "staple": false,
 "pack": 200,
-"packLabel": "200g jar",
-"prices": {
-"aldi": null,
-"coles": null,
-"woolies": null
-}
+"packLabel": "200g jar"
 },
 {
 "id": "jelly",
@@ -1715,12 +1311,7 @@
 "serving": null,
 "staple": false,
 "pack": 18,
-"packLabel": "sachet",
-"prices": {
-"aldi": null,
-"coles": null,
-"woolies": null
-}
+"packLabel": "sachet"
 },
 {
 "id": "biscoff_spread",
@@ -1736,12 +1327,7 @@
 "serving": null,
 "staple": false,
 "pack": 400,
-"packLabel": "400g jar",
-"prices": {
-"aldi": null,
-"coles": null,
-"woolies": null
-}
+"packLabel": "400g jar"
 },
 {
 "id": "biscoff",
@@ -1757,12 +1343,7 @@
 "serving": 6,
 "staple": false,
 "pack": 250,
-"packLabel": "250g",
-"prices": {
-"aldi": null,
-"coles": null,
-"woolies": null
-}
+"packLabel": "250g"
 },
 {
 "id": "nutella",
@@ -1778,12 +1359,7 @@
 "serving": null,
 "staple": false,
 "pack": 400,
-"packLabel": "400g",
-"prices": {
-"aldi": null,
-"coles": null,
-"woolies": null
-}
+"packLabel": "400g"
 },
 {
 "id": "pb2",
@@ -1799,12 +1375,7 @@
 "serving": 13,
 "staple": false,
 "pack": 184,
-"packLabel": "184g tub",
-"prices": {
-"aldi": null,
-"coles": null,
-"woolies": null
-}
+"packLabel": "184g tub"
 },
 {
 "id": "cashew_butter",
@@ -1820,12 +1391,7 @@
 "serving": null,
 "staple": false,
 "pack": 250,
-"packLabel": "250g",
-"prices": {
-"aldi": null,
-"coles": null,
-"woolies": null
-}
+"packLabel": "250g"
 },
 {
 "id": "fruit_spread",
@@ -1841,12 +1407,7 @@
 "serving": null,
 "staple": false,
 "pack": 220,
-"packLabel": "220g",
-"prices": {
-"aldi": null,
-"coles": null,
-"woolies": null
-}
+"packLabel": "220g"
 },
 {
 "id": "mayo_light",
@@ -1862,12 +1423,7 @@
 "serving": null,
 "staple": false,
 "pack": 440,
-"packLabel": "440g",
-"prices": {
-"aldi": null,
-"coles": null,
-"woolies": null
-}
+"packLabel": "440g"
 },
 {
 "id": "sriracha_mayo",
@@ -1883,12 +1439,7 @@
 "serving": null,
 "staple": false,
 "pack": 290,
-"packLabel": "290g",
-"prices": {
-"aldi": null,
-"coles": null,
-"woolies": null
-}
+"packLabel": "290g"
 },
 {
 "id": "burger_sauce",
@@ -1904,12 +1455,7 @@
 "serving": null,
 "staple": false,
 "pack": 250,
-"packLabel": "250ml",
-"prices": {
-"aldi": null,
-"coles": null,
-"woolies": null
-}
+"packLabel": "250ml"
 },
 {
 "id": "bbq_sauce",
@@ -1925,12 +1471,7 @@
 "serving": null,
 "staple": false,
 "pack": 500,
-"packLabel": "500ml",
-"prices": {
-"aldi": null,
-"coles": null,
-"woolies": null
-}
+"packLabel": "500ml"
 },
 {
 "id": "tomato_sauce",
@@ -1946,12 +1487,7 @@
 "serving": null,
 "staple": false,
 "pack": 500,
-"packLabel": "500ml",
-"prices": {
-"aldi": null,
-"coles": null,
-"woolies": null
-}
+"packLabel": "500ml"
 },
 {
 "id": "soy",
@@ -1967,12 +1503,7 @@
 "serving": null,
 "staple": false,
 "pack": 250,
-"packLabel": "250ml",
-"prices": {
-"aldi": null,
-"coles": null,
-"woolies": null
-}
+"packLabel": "250ml"
 },
 {
 "id": "teriyaki",
@@ -1988,12 +1519,7 @@
 "serving": null,
 "staple": false,
 "pack": 250,
-"packLabel": "250ml",
-"prices": {
-"aldi": null,
-"coles": null,
-"woolies": null
-}
+"packLabel": "250ml"
 },
 {
 "id": "sweet_chilli",
@@ -2009,12 +1535,7 @@
 "serving": null,
 "staple": false,
 "pack": 250,
-"packLabel": "250ml",
-"prices": {
-"aldi": null,
-"coles": null,
-"woolies": null
-}
+"packLabel": "250ml"
 },
 {
 "id": "buffalo",
@@ -2030,12 +1551,7 @@
 "serving": null,
 "staple": false,
 "pack": 354,
-"packLabel": "354ml",
-"prices": {
-"aldi": null,
-"coles": null,
-"woolies": null
-}
+"packLabel": "354ml"
 },
 {
 "id": "peri",
@@ -2051,12 +1567,7 @@
 "serving": null,
 "staple": false,
 "pack": 250,
-"packLabel": "250ml",
-"prices": {
-"aldi": null,
-"coles": null,
-"woolies": null
-}
+"packLabel": "250ml"
 },
 {
 "id": "hot_sauce",
@@ -2072,12 +1583,7 @@
 "serving": null,
 "staple": false,
 "pack": 250,
-"packLabel": "250ml",
-"prices": {
-"aldi": null,
-"coles": null,
-"woolies": null
-}
+"packLabel": "250ml"
 },
 {
 "id": "chipotle",
@@ -2093,12 +1599,7 @@
 "serving": null,
 "staple": false,
 "pack": 250,
-"packLabel": "250ml",
-"prices": {
-"aldi": null,
-"coles": null,
-"woolies": null
-}
+"packLabel": "250ml"
 },
 {
 "id": "worcestershire",
@@ -2114,12 +1615,7 @@
 "serving": null,
 "staple": false,
 "pack": 250,
-"packLabel": "250ml",
-"prices": {
-"aldi": null,
-"coles": null,
-"woolies": null
-}
+"packLabel": "250ml"
 },
 {
 "id": "ranch",
@@ -2135,12 +1631,7 @@
 "serving": null,
 "staple": false,
 "pack": 250,
-"packLabel": "250ml",
-"prices": {
-"aldi": null,
-"coles": null,
-"woolies": null
-}
+"packLabel": "250ml"
 },
 {
 "id": "pesto",
@@ -2156,12 +1647,7 @@
 "serving": null,
 "staple": false,
 "pack": 190,
-"packLabel": "190g",
-"prices": {
-"aldi": null,
-"coles": null,
-"woolies": null
-}
+"packLabel": "190g"
 },
 {
 "id": "salsa",
@@ -2177,12 +1663,7 @@
 "serving": null,
 "staple": false,
 "pack": 300,
-"packLabel": "300g",
-"prices": {
-"aldi": null,
-"coles": null,
-"woolies": null
-}
+"packLabel": "300g"
 },
 {
 "id": "butter_paste",
@@ -2198,12 +1679,7 @@
 "serving": null,
 "staple": false,
 "pack": 100,
-"packLabel": "100g",
-"prices": {
-"aldi": null,
-"coles": null,
-"woolies": null
-}
+"packLabel": "100g"
 },
 {
 "id": "honey",
@@ -2219,12 +1695,7 @@
 "serving": null,
 "staple": false,
 "pack": 500,
-"packLabel": "500g",
-"prices": {
-"aldi": null,
-"coles": null,
-"woolies": null
-}
+"packLabel": "500g"
 },
 {
 "id": "maple_free",
@@ -2240,12 +1711,7 @@
 "serving": null,
 "staple": false,
 "pack": 350,
-"packLabel": "350ml",
-"prices": {
-"aldi": null,
-"coles": null,
-"woolies": null
-}
+"packLabel": "350ml"
 },
 {
 "id": "choc_sauce",
@@ -2261,12 +1727,7 @@
 "serving": null,
 "staple": false,
 "pack": 350,
-"packLabel": "350ml",
-"prices": {
-"aldi": null,
-"coles": null,
-"woolies": null
-}
+"packLabel": "350ml"
 },
 {
 "id": "olive_oil",
@@ -2282,12 +1743,7 @@
 "serving": null,
 "staple": false,
 "pack": 750,
-"packLabel": "750ml",
-"prices": {
-"aldi": null,
-"coles": null,
-"woolies": null
-}
+"packLabel": "750ml"
 },
 {
 "id": "sesame_oil",
@@ -2303,12 +1759,7 @@
 "serving": null,
 "staple": false,
 "pack": 150,
-"packLabel": "150ml",
-"prices": {
-"aldi": null,
-"coles": null,
-"woolies": null
-}
+"packLabel": "150ml"
 },
 {
 "id": "vinegar",
@@ -2324,12 +1775,7 @@
 "serving": null,
 "staple": false,
 "pack": 500,
-"packLabel": "500ml",
-"prices": {
-"aldi": null,
-"coles": null,
-"woolies": null
-}
+"packLabel": "500ml"
 },
 {
 "id": "oil_spray",
@@ -2345,12 +1791,7 @@
 "serving": null,
 "staple": true,
 "pack": 225,
-"packLabel": "225g can",
-"prices": {
-"aldi": null,
-"coles": null,
-"woolies": null
-}
+"packLabel": "225g can"
 },
 {
 "id": "protein_whey",
@@ -2366,12 +1807,7 @@
 "serving": 30,
 "staple": false,
 "pack": 1000,
-"packLabel": "1kg tub (often cheaper from a supplement shop)",
-"prices": {
-"aldi": null,
-"coles": null,
-"woolies": null
-}
+"packLabel": "1kg tub (often cheaper from a supplement shop)"
 },
 {
 "id": "sweetener",
@@ -2387,12 +1823,7 @@
 "serving": null,
 "staple": false,
 "pack": 450,
-"packLabel": "450g",
-"prices": {
-"aldi": null,
-"coles": null,
-"woolies": null
-}
+"packLabel": "450g"
 },
 {
 "id": "cocoa",
@@ -2408,12 +1839,7 @@
 "serving": null,
 "staple": false,
 "pack": 200,
-"packLabel": "200g",
-"prices": {
-"aldi": null,
-"coles": null,
-"woolies": null
-}
+"packLabel": "200g"
 },
 {
 "id": "baking_powder",
@@ -2429,12 +1855,7 @@
 "serving": null,
 "staple": true,
 "pack": 125,
-"packLabel": "125g",
-"prices": {
-"aldi": null,
-"coles": null,
-"woolies": null
-}
+"packLabel": "125g"
 },
 {
 "id": "bicarb",
@@ -2450,12 +1871,7 @@
 "serving": null,
 "staple": true,
 "pack": 200,
-"packLabel": "200g",
-"prices": {
-"aldi": null,
-"coles": null,
-"woolies": null
-}
+"packLabel": "200g"
 },
 {
 "id": "vanilla",
@@ -2471,12 +1887,7 @@
 "serving": null,
 "staple": false,
 "pack": 100,
-"packLabel": "100ml",
-"prices": {
-"aldi": null,
-"coles": null,
-"woolies": null
-}
+"packLabel": "100ml"
 },
 {
 "id": "flavour_drops",
@@ -2492,12 +1903,7 @@
 "serving": null,
 "staple": false,
 "pack": 30,
-"packLabel": "30ml",
-"prices": {
-"aldi": null,
-"coles": null,
-"woolies": null
-}
+"packLabel": "30ml"
 },
 {
 "id": "xanthan",
@@ -2513,12 +1919,7 @@
 "serving": null,
 "staple": true,
 "pack": 150,
-"packLabel": "150g",
-"prices": {
-"aldi": null,
-"coles": null,
-"woolies": null
-}
+"packLabel": "150g"
 },
 {
 "id": "coffee",
@@ -2534,12 +1935,7 @@
 "serving": null,
 "staple": false,
 "pack": 100,
-"packLabel": "100g",
-"prices": {
-"aldi": null,
-"coles": null,
-"woolies": null
-}
+"packLabel": "100g"
 },
 {
 "id": "choc_white",
@@ -2555,12 +1951,7 @@
 "serving": 25,
 "staple": false,
 "pack": 100,
-"packLabel": "100g",
-"prices": {
-"aldi": null,
-"coles": null,
-"woolies": null
-}
+"packLabel": "100g"
 },
 {
 "id": "choc_chips",
@@ -2576,12 +1967,7 @@
 "serving": null,
 "staple": false,
 "pack": 200,
-"packLabel": "200g",
-"prices": {
-"aldi": null,
-"coles": null,
-"woolies": null
-}
+"packLabel": "200g"
 },
 {
 "id": "choc_nas",
@@ -2597,12 +1983,7 @@
 "serving": 25,
 "staple": false,
 "pack": 100,
-"packLabel": "100g",
-"prices": {
-"aldi": null,
-"coles": null,
-"woolies": null
-}
+"packLabel": "100g"
 },
 {
 "id": "mms",
@@ -2618,12 +1999,7 @@
 "serving": null,
 "staple": false,
 "pack": 180,
-"packLabel": "180g",
-"prices": {
-"aldi": null,
-"coles": null,
-"woolies": null
-}
+"packLabel": "180g"
 },
 {
 "id": "kitkat",
@@ -2639,12 +2015,7 @@
 "serving": 20,
 "staple": false,
 "pack": 45,
-"packLabel": "45g",
-"prices": {
-"aldi": null,
-"coles": null,
-"woolies": null
-}
+"packLabel": "45g"
 },
 {
 "id": "oreo",
@@ -2660,12 +2031,7 @@
 "serving": null,
 "staple": false,
 "pack": 133,
-"packLabel": "133g",
-"prices": {
-"aldi": null,
-"coles": null,
-"woolies": null
-}
+"packLabel": "133g"
 },
 {
 "id": "digestive",
@@ -2681,12 +2047,7 @@
 "serving": null,
 "staple": false,
 "pack": 250,
-"packLabel": "250g",
-"prices": {
-"aldi": null,
-"coles": null,
-"woolies": null
-}
+"packLabel": "250g"
 },
 {
 "id": "fibre_bar",
@@ -2702,12 +2063,7 @@
 "serving": null,
 "staple": false,
 "pack": 120,
-"packLabel": "5 pack",
-"prices": {
-"aldi": null,
-"coles": null,
-"woolies": null
-}
+"packLabel": "5 pack"
 },
 {
 "id": "choc_peanuts",
@@ -2723,12 +2079,7 @@
 "serving": null,
 "staple": false,
 "pack": 200,
-"packLabel": "200g",
-"prices": {
-"aldi": null,
-"coles": null,
-"woolies": null
-}
+"packLabel": "200g"
 },
 {
 "id": "peanuts",
@@ -2744,12 +2095,7 @@
 "serving": null,
 "staple": false,
 "pack": 375,
-"packLabel": "375g",
-"prices": {
-"aldi": null,
-"coles": null,
-"woolies": null
-}
+"packLabel": "375g"
 },
 {
 "id": "pine_nuts",
@@ -2765,12 +2111,7 @@
 "serving": null,
 "staple": false,
 "pack": 80,
-"packLabel": "80g",
-"prices": {
-"aldi": null,
-"coles": null,
-"woolies": null
-}
+"packLabel": "80g"
 },
 {
 "id": "sesame",
@@ -2786,12 +2127,7 @@
 "serving": null,
 "staple": true,
 "pack": 100,
-"packLabel": "100g",
-"prices": {
-"aldi": null,
-"coles": null,
-"woolies": null
-}
+"packLabel": "100g"
 },
 {
 "id": "curry_powder",
@@ -2807,12 +2143,7 @@
 "serving": null,
 "staple": true,
 "pack": 60,
-"packLabel": "60g",
-"prices": {
-"aldi": null,
-"coles": null,
-"woolies": null
-}
+"packLabel": "60g"
 },
 {
 "id": "salt",
@@ -2828,12 +2159,7 @@
 "serving": null,
 "staple": true,
 "pack": 500,
-"packLabel": "500g",
-"prices": {
-"aldi": null,
-"coles": null,
-"woolies": null
-}
+"packLabel": "500g"
 },
 {
 "id": "seasoning",
@@ -2849,12 +2175,7 @@
 "serving": null,
 "staple": true,
 "pack": 40,
-"packLabel": "40g jar",
-"prices": {
-"aldi": null,
-"coles": null,
-"woolies": null
-}
+"packLabel": "40g jar"
 },
 {
 "id": "bananas",
@@ -2870,12 +2191,7 @@
 "serving": null,
 "staple": false,
 "pack": 1000,
-"packLabel": "1kg",
-"prices": {
-"aldi": null,
-"coles": null,
-"woolies": null
-}
+"packLabel": "1kg"
 },
 {
 "id": "blueberries_frozen",
@@ -2891,12 +2207,7 @@
 "serving": null,
 "staple": false,
 "pack": 450,
-"packLabel": "450g",
-"prices": {
-"aldi": null,
-"coles": null,
-"woolies": null
-}
+"packLabel": "450g"
 },
 {
 "id": "berries_frozen",
@@ -2912,12 +2223,7 @@
 "serving": null,
 "staple": false,
 "pack": 500,
-"packLabel": "500g",
-"prices": {
-"aldi": null,
-"coles": null,
-"woolies": null
-}
+"packLabel": "500g"
 },
 {
 "id": "cherries_frozen",
@@ -2933,12 +2239,7 @@
 "serving": null,
 "staple": false,
 "pack": 500,
-"packLabel": "500g",
-"prices": {
-"aldi": null,
-"coles": null,
-"woolies": null
-}
+"packLabel": "500g"
 },
 {
 "id": "blueberries",
@@ -2954,12 +2255,7 @@
 "serving": null,
 "staple": false,
 "pack": 125,
-"packLabel": "125g punnet",
-"prices": {
-"aldi": null,
-"coles": null,
-"woolies": null
-}
+"packLabel": "125g punnet"
 },
 {
 "id": "strawberries",
@@ -2975,12 +2271,7 @@
 "serving": null,
 "staple": false,
 "pack": 250,
-"packLabel": "250g punnet",
-"prices": {
-"aldi": null,
-"coles": null,
-"woolies": null
-}
+"packLabel": "250g punnet"
 },
 {
 "id": "apple",
@@ -2996,12 +2287,7 @@
 "serving": null,
 "staple": false,
 "pack": 1000,
-"packLabel": "1kg",
-"prices": {
-"aldi": null,
-"coles": null,
-"woolies": null
-}
+"packLabel": "1kg"
 },
 {
 "id": "pineapple",
@@ -3017,12 +2303,7 @@
 "serving": null,
 "staple": false,
 "pack": 440,
-"packLabel": "440g can",
-"prices": {
-"aldi": null,
-"coles": null,
-"woolies": null
-}
+"packLabel": "440g can"
 },
 {
 "id": "lemon_juice",
@@ -3038,12 +2319,7 @@
 "serving": null,
 "staple": false,
 "pack": 250,
-"packLabel": "250ml",
-"prices": {
-"aldi": null,
-"coles": null,
-"woolies": null
-}
+"packLabel": "250ml"
 },
 {
 "id": "lemon",
@@ -3059,12 +2335,7 @@
 "serving": null,
 "staple": false,
 "pack": 110,
-"packLabel": "each",
-"prices": {
-"aldi": null,
-"coles": null,
-"woolies": null
-}
+"packLabel": "each"
 },
 {
 "id": "lime_juice",
@@ -3080,12 +2351,7 @@
 "serving": null,
 "staple": false,
 "pack": 250,
-"packLabel": "250ml",
-"prices": {
-"aldi": null,
-"coles": null,
-"woolies": null
-}
+"packLabel": "250ml"
 },
 {
 "id": "lime",
@@ -3101,12 +2367,7 @@
 "serving": null,
 "staple": false,
 "pack": 65,
-"packLabel": "each",
-"prices": {
-"aldi": null,
-"coles": null,
-"woolies": null
-}
+"packLabel": "each"
 },
 {
 "id": "pickles",
@@ -3122,12 +2383,7 @@
 "serving": null,
 "staple": false,
 "pack": 500,
-"packLabel": "500g jar",
-"prices": {
-"aldi": null,
-"coles": null,
-"woolies": null
-}
+"packLabel": "500g jar"
 },
 {
 "id": "jalapeno",
@@ -3143,12 +2399,7 @@
 "serving": null,
 "staple": false,
 "pack": 220,
-"packLabel": "220g jar",
-"prices": {
-"aldi": null,
-"coles": null,
-"woolies": null
-}
+"packLabel": "220g jar"
 },
 {
 "id": "tomato_cherry",
@@ -3164,12 +2415,7 @@
 "serving": null,
 "staple": false,
 "pack": 250,
-"packLabel": "250g punnet",
-"prices": {
-"aldi": null,
-"coles": null,
-"woolies": null
-}
+"packLabel": "250g punnet"
 },
 {
 "id": "tomato",
@@ -3185,12 +2431,7 @@
 "serving": null,
 "staple": false,
 "pack": 1000,
-"packLabel": "1kg",
-"prices": {
-"aldi": null,
-"coles": null,
-"woolies": null
-}
+"packLabel": "1kg"
 },
 {
 "id": "capsicum",
@@ -3206,12 +2447,7 @@
 "serving": null,
 "staple": false,
 "pack": 1000,
-"packLabel": "1kg",
-"prices": {
-"aldi": null,
-"coles": null,
-"woolies": null
-}
+"packLabel": "1kg"
 },
 {
 "id": "mushrooms",
@@ -3227,12 +2463,7 @@
 "serving": null,
 "staple": false,
 "pack": 500,
-"packLabel": "500g",
-"prices": {
-"aldi": null,
-"coles": null,
-"woolies": null
-}
+"packLabel": "500g"
 },
 {
 "id": "zucchini",
@@ -3248,12 +2479,7 @@
 "serving": null,
 "staple": false,
 "pack": 1000,
-"packLabel": "1kg",
-"prices": {
-"aldi": null,
-"coles": null,
-"woolies": null
-}
+"packLabel": "1kg"
 },
 {
 "id": "carrot",
@@ -3269,12 +2495,7 @@
 "serving": null,
 "staple": false,
 "pack": 1000,
-"packLabel": "1kg",
-"prices": {
-"aldi": null,
-"coles": null,
-"woolies": null
-}
+"packLabel": "1kg"
 },
 {
 "id": "cabbage_red",
@@ -3290,12 +2511,7 @@
 "serving": null,
 "staple": false,
 "pack": 1000,
-"packLabel": "half cabbage",
-"prices": {
-"aldi": null,
-"coles": null,
-"woolies": null
-}
+"packLabel": "half cabbage"
 },
 {
 "id": "coleslaw",
@@ -3311,12 +2527,7 @@
 "serving": null,
 "staple": false,
 "pack": 350,
-"packLabel": "350g bag",
-"prices": {
-"aldi": null,
-"coles": null,
-"woolies": null
-}
+"packLabel": "350g bag"
 },
 {
 "id": "cucumber",
@@ -3332,12 +2543,7 @@
 "serving": null,
 "staple": false,
 "pack": 300,
-"packLabel": "each",
-"prices": {
-"aldi": null,
-"coles": null,
-"woolies": null
-}
+"packLabel": "each"
 },
 {
 "id": "green_beans",
@@ -3353,12 +2559,7 @@
 "serving": null,
 "staple": false,
 "pack": 500,
-"packLabel": "500g",
-"prices": {
-"aldi": null,
-"coles": null,
-"woolies": null
-}
+"packLabel": "500g"
 },
 {
 "id": "spinach",
@@ -3374,12 +2575,7 @@
 "serving": null,
 "staple": false,
 "pack": 120,
-"packLabel": "120g bag",
-"prices": {
-"aldi": null,
-"coles": null,
-"woolies": null
-}
+"packLabel": "120g bag"
 },
 {
 "id": "rocket",
@@ -3395,12 +2591,7 @@
 "serving": null,
 "staple": false,
 "pack": 120,
-"packLabel": "120g bag",
-"prices": {
-"aldi": null,
-"coles": null,
-"woolies": null
-}
+"packLabel": "120g bag"
 },
 {
 "id": "lettuce",
@@ -3416,12 +2607,7 @@
 "serving": null,
 "staple": false,
 "pack": 400,
-"packLabel": "each",
-"prices": {
-"aldi": null,
-"coles": null,
-"woolies": null
-}
+"packLabel": "each"
 },
 {
 "id": "spring_onion",
@@ -3437,12 +2623,7 @@
 "serving": null,
 "staple": false,
 "pack": 100,
-"packLabel": "bunch",
-"prices": {
-"aldi": null,
-"coles": null,
-"woolies": null
-}
+"packLabel": "bunch"
 },
 {
 "id": "red_onion",
@@ -3458,12 +2639,7 @@
 "serving": null,
 "staple": false,
 "pack": 1000,
-"packLabel": "1kg",
-"prices": {
-"aldi": null,
-"coles": null,
-"woolies": null
-}
+"packLabel": "1kg"
 },
 {
 "id": "onion",
@@ -3479,12 +2655,7 @@
 "serving": null,
 "staple": false,
 "pack": 1000,
-"packLabel": "1kg",
-"prices": {
-"aldi": null,
-"coles": null,
-"woolies": null
-}
+"packLabel": "1kg"
 },
 {
 "id": "garlic",
@@ -3500,12 +2671,7 @@
 "serving": null,
 "staple": false,
 "pack": 100,
-"packLabel": "2 bulbs",
-"prices": {
-"aldi": null,
-"coles": null,
-"woolies": null
-}
+"packLabel": "2 bulbs"
 },
 {
 "id": "ginger",
@@ -3521,12 +2687,7 @@
 "serving": null,
 "staple": false,
 "pack": 100,
-"packLabel": "100g",
-"prices": {
-"aldi": null,
-"coles": null,
-"woolies": null
-}
+"packLabel": "100g"
 },
 {
 "id": "herbs",
@@ -3542,12 +2703,7 @@
 "serving": null,
 "staple": true,
 "pack": 30,
-"packLabel": "bunch",
-"prices": {
-"aldi": null,
-"coles": null,
-"woolies": null
-}
+"packLabel": "bunch"
 },
 {
 "id": "chilli",
@@ -3563,12 +2719,7 @@
 "serving": null,
 "staple": false,
 "pack": 50,
-"packLabel": "50g",
-"prices": {
-"aldi": null,
-"coles": null,
-"woolies": null
-}
+"packLabel": "50g"
 }
 ]
 }

@@ -1,10 +1,10 @@
 # Meals
 
-A phone-first web app for deciding what to cook: suggestions that learn from your ratings, portions you can resize with live macros, and costs at ALDI, Coles and Woolworths from prices you type in.
+A phone-first web app for deciding what to cook: suggestions that learn from your ratings, portions you can resize with live macros, and costs worked out from prices you type in.
 
 - **Two modes.** Macro focus suggests meals that fit your targets and can resize portions to match. Casual goes on what you like, cost and time.
 - **Ratings set the rhythm.** 5★ comes back about weekly, 4★ fortnightly, 3★ monthly, 2★ every couple of months, 1★ never.
-- **Prices are yours.** The app ships with none and no store links. The Prices screen starts empty: add an item and the pack price at the stores you use (or tap an ingredient on a recipe). A recipe shows a cost once all its ingredients are priced.
+- **Prices are yours.** The app ships with none, no store links and no store comparison. Add an item with what you paid and how much you got (g, kg, ml, L or pieces), e.g. $8 for 500 g. Recipes cost the share they use, and the shopping list buys whole packs of your size. A recipe shows a cost once all its ingredients are priced.
 - **Pantry.** Keep track of what's at home with use-by dates (estimated per aisle, editable) and a minimum level for staples. The shopping list only buys what you're short of, staples below their minimum are added by themselves, ticked items go into the pantry in one tap, and cooking a meal takes what it used back out.
 - **Use it before it goes off.** Things expiring within 3 days show on Today, and meals that use them move up the suggestions.
 - **3-week rotation.** Plan tab builds weeks A, B and C with no meal repeated across them, favouring meals in the same week that share fresh ingredients. Swap any meal, then add the week to your plan.

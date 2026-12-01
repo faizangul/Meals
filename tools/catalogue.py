@@ -1,6 +1,6 @@
 # Ingredient table: nutrition per 100 g, matching rules and pack sizes.
 # Writes data/ingredients.json. It carries no prices: the owner types real ones in the app.
-# Only tap water is priced, at zero, so it never lands on a shopping list.
+# Tap water is marked free, so it never lands on a shopping list.
 import json, pathlib
 
 FREE = {"water"}
@@ -10,7 +10,7 @@ def I(id, name, aisle, m, rx, pack, label, each=None, tsp=None, serving=None, st
     ROWS.append(dict(id=id, name=name, aisle=aisle, kcal=m[0], p=m[1], c=m[2], f=m[3], rx=rx,
                      each=each, tsp=tsp, serving=serving, staple=staple,
                      pack=pack, packLabel=label,
-                     prices=dict.fromkeys(("aldi", "coles", "woolies"), 0 if id in FREE else None)))
+                     **({"free": True} if id in FREE else {})))
 
 M, D, B, P, F, S, O, Z = "Meat & seafood", "Dairy & eggs", "Bakery & wraps", "Pantry", "Fruit & veg", "Sauces & spreads", "Spices & baking", "Frozen"
 

@@ -4,11 +4,9 @@ import { readFileSync } from 'node:fs';
 import * as C from '../core.js';
 
 const { ingredients } = JSON.parse(readFileSync(new URL('../data/ingredients.json', import.meta.url), 'utf8'));
-// The app ships without prices; tests give each ingredient made-up ones (ALDI lacks turkey mince).
-for (const [i, r] of ingredients.entries()) {
-  if (r.id !== 'water') r.prices = { aldi: r.id === 'turkey_mince' ? null : 2 + (i % 7), coles: 3 + (i % 5), woolies: 3.5 + (i % 4) };
-}
 const cat = C.indexCatalogue(ingredients);
+// The app ships without prices; these are typed-in ones for the tests.
+const PR = { chicken_breast: { price: 12, amount: 1, unit: 'kg' }, rice_cooked: { price: 3, amount: 250, unit: 'g' } };
 const DAY = 86400000;
 const NOW = Date.UTC(2026, 10, 10);
 
@@ -48,29 +46,37 @@ test('macros never go negative', () => {
   assert.ok(v.per.kcal >= 0 && v.per.p >= 0);
 });
 
-test('cost follows the amount used and the store price', () => {
-  const v = C.viewRecipe(recipe(), {}, cat);
-  const coles = v.stores.find((s) => s.id === 'coles');
-  const ch = cat.get('chicken_breast');
-  const rice = cat.get('rice_cooked');
-  const want = (600 / ch.pack) * ch.prices.coles + (560 / rice.pack) * rice.prices.coles;
-  assert.ok(Math.abs(coles.total - want) < 1e-6);
-  assert.ok(Math.abs(coles.perServe - want / 4) < 1e-6);
+test('cost follows the amount used and the price typed for a pack', () => {
+  const v = C.viewRecipe(recipe(), {}, cat, PR);
+  const want = (600 / 1000) * 12 + (560 / 250) * 3;
+  assert.ok(Math.abs(v.cost.total - want) < 1e-6);
+  assert.ok(Math.abs(v.cost.perServe - want / 4) < 1e-6);
 });
 
-test('a price the person typed replaces the starting one', () => {
-  const v = C.viewRecipe(recipe(), {}, cat, { chicken_breast: { coles: { price: 0.5, at: NOW } } });
-  const base = C.viewRecipe(recipe(), {}, cat);
-  assert.ok(v.stores.find((s) => s.id === 'coles').total < base.stores.find((s) => s.id === 'coles').total);
-  assert.equal(C.priceOf(cat.get('chicken_breast'), 'coles', { chicken_breast: { coles: { price: 0.5, at: NOW } } }).own, true);
+test('a price can be for grams, kilos, millilitres, litres or pieces', () => {
+  const egg = cat.get('egg');
+  assert.equal(C.gramsOf(2, 'kg'), 2000);
+  assert.equal(C.gramsOf(1.5, 'l'), 1500);
+  assert.equal(C.gramsOf(12, 'pcs', egg), 12 * egg.each);
+  const p = C.priceOf(egg, { egg: { price: 6, amount: 12, unit: 'pcs' } });
+  assert.equal(p.label, '12 pieces');
+  assert.equal(C.unitPrice({ price: 6, amount: 12, unit: 'pcs' }, egg), '$0.50 each');
+  assert.equal(C.unitPrice({ price: 3, amount: 2, unit: 'l' }, cat.get('milk')), '$1.50 per L');
+  assert.equal(C.unitPrice({ price: 8, amount: 500, unit: 'g' }, cat.get('chicken_breast')), '$16.00 per kg');
 });
 
-test('a store without an item is reported, not priced at zero', () => {
-  const r = recipe({ items: [{ text: 'x', name: 'x', ing: 'turkey_mince', q: 400, unit: 'g', g: 400, optional: false }] });
-  const v = C.viewRecipe(r, {}, cat);
-  const aldi = v.stores.find((s) => s.id === 'aldi');
-  assert.deepEqual(aldi.missing, ['Turkey breast mince']);
-  assert.notEqual(v.best.id, 'aldi');
+test('an ingredient without a price is listed, not counted as free', () => {
+  const v = C.viewRecipe(recipe(), {}, cat, { chicken_breast: PR.chicken_breast });
+  assert.deepEqual(v.cost.missing, [cat.get('rice_cooked').name]);
+  assert.equal(C.costPerServe(v), null);
+  assert.equal(v.items[1].cost.perServe, null);
+});
+
+test('prices saved per store by older versions carry over', () => {
+  const m = C.migratePrices({ chicken_breast: { aldi: { price: 11, at: 1 } }, milk: { coles: { price: 3.1, at: 2 } }, egg: {}, rice_cooked: PR.rice_cooked }, cat);
+  assert.deepEqual(m.chicken_breast, { price: 11, amount: cat.get('chicken_breast').pack, unit: 'g', at: 1 });
+  assert.equal(m.egg, undefined);
+  assert.deepEqual(m.rice_cooked, PR.rice_cooked);
 });
 
 test('step amounts follow the portions, whole batch and per serve', () => {
@@ -141,13 +147,14 @@ test('dietary exclusions apply', () => {
 });
 
 test('shopping list adds up across meals and rounds to whole packs', () => {
-  const list = C.shoppingList([{ recipe: recipe(), adj: {} }, { recipe: recipe({ id: 'r2' }), adj: {} }], cat);
+  const list = C.shoppingList([{ recipe: recipe(), adj: {} }, { recipe: recipe({ id: 'r2' }), adj: {} }], cat, PR);
   const ch = list.buy.find((l) => l.ingredient.id === 'chicken_breast');
   assert.equal(ch.g, 1200);
   assert.equal(ch.packs, 2);
-  const coles = list.totals.find((t) => t.id === 'coles');
-  assert.ok(coles.total > 0);
-  assert.ok(list.mix <= Math.min(...list.totals.map((t) => t.total)) + 1e-6);
+  assert.equal(ch.cost, 24);
+  assert.equal(ch.packLabel, '1 kg');
+  assert.ok(Math.abs(list.total - (24 + 5 * 3)) < 1e-6);
+  assert.deepEqual(list.absent, []);
 });
 
 test('shopping list honours scaled portions', () => {
@@ -182,18 +189,17 @@ test('the macro starting point adds back up to its calories', () => {
 });
 
 test('the app ships with no prices, apart from free tap water', () => {
-  const raw = JSON.parse(readFileSync(new URL('../data/ingredients.json', import.meta.url), 'utf8')).ingredients;
-  for (const r of raw) assert.ok(Object.values(r.prices).every((p) => (r.id === 'water' ? p === 0 : p == null)), r.id);
+  for (const r of ingredients) assert.ok(!('prices' in r) && (r.id === 'water') === !!r.free, r.id);
+  assert.equal(C.priceOf(cat.get('chicken_breast'), {}), null);
 });
 
-test('a recipe shows no price until every ingredient has one', () => {
-  const bare = C.indexCatalogue(JSON.parse(readFileSync(new URL('../data/ingredients.json', import.meta.url), 'utf8')).ingredients);
-  const r = recipe();
-  assert.equal(C.costPerServe(C.viewRecipe(r, {}, bare)), null);
-  const typed = { chicken_breast: { coles: { price: 12, at: NOW } }, rice_cooked: { coles: { price: 3, at: NOW } } };
-  const v = C.viewRecipe(r, {}, bare, typed);
-  assert.equal(v.best.id, 'coles');
-  assert.ok(C.costPerServe(v).startsWith('$'));
+test('a shopping list buys whole packs of the size the person priced', () => {
+  const list = C.shoppingList([{ recipe: recipe(), adj: {} }], cat, { chicken_breast: { price: 8, amount: 500, unit: 'g' } });
+  const ch = list.buy.find((l) => l.ingredient.id === 'chicken_breast');
+  assert.equal(ch.packs, 2);
+  assert.equal(ch.packG, 500);
+  assert.equal(ch.cost, 16);
+  assert.ok(list.absent.includes(cat.get('rice_cooked').name));
 });
 
 test('the shared ingredient table has no gaps', () => {
@@ -219,25 +225,15 @@ test('snacks are not judged against a full meal target', () => {
 });
 
 test('each ingredient is priced for the amount used, per serve and for the batch', () => {
-  const v = C.viewRecipe(recipe(), { perServe: { 0: 100 } }, cat);
-  const ch = cat.get('chicken_breast');
-  const coles = v.items[0].offers.find((o) => o.id === 'coles');
-  assert.ok(Math.abs(coles.perServe - (100 / ch.pack) * ch.prices.coles) < 1e-9);
-  assert.ok(Math.abs(coles.total - (400 / ch.pack) * ch.prices.coles) < 1e-9);
-  assert.equal(coles.pack, ch.prices.coles);
+  const v = C.viewRecipe(recipe(), { perServe: { 0: 100 } }, cat, PR);
+  assert.ok(Math.abs(v.items[0].cost.perServe - 1.2) < 1e-9);
+  assert.ok(Math.abs(v.items[0].cost.total - 4.8) < 1e-9);
 });
 
 test('ingredient prices add back up to the recipe price', () => {
-  const v = C.viewRecipe(recipe(), {}, cat);
-  for (const s of v.stores) {
-    const sum = v.items.reduce((n, it) => n + (it.q != null && it.offers ? it.offers.find((o) => o.id === s.id).total : 0), 0);
-    assert.ok(Math.abs(sum - s.total) < 1e-9, s.id);
-  }
-});
-
-test('an item a store does not carry has no price rather than zero', () => {
-  const r = recipe({ items: [{ text: 'x', name: 'x', ing: 'turkey_mince', q: 400, unit: 'g', g: 400, optional: false }] });
-  assert.equal(C.viewRecipe(r, {}, cat).items[0].offers.find((o) => o.id === 'aldi').perServe, null);
+  const v = C.viewRecipe(recipe(), {}, cat, PR);
+  const sum = v.items.reduce((n, it) => n + (it.q != null && it.cost ? it.cost.total : 0), 0);
+  assert.ok(Math.abs(sum - v.cost.total) < 1e-9);
 });
 
 test('amounts read naturally', () => {

@@ -1,9 +1,4 @@
 // Meals: all the sums and decisions, with no screen code, so they can be tested.
-export const STORES = [
-  { id: 'aldi', name: 'ALDI' },
-  { id: 'coles', name: 'Coles' },
-  { id: 'woolies', name: 'Woolies' },
-];
 
 // How long a rating keeps a recipe out of the rotation, in days.
 export const REPEAT_DAYS = { 5: 7, 4: 14, 3: 30, 2: 75, 1: Infinity };
@@ -25,12 +20,44 @@ export function indexCatalogue(rows) {
   return map;
 }
 
-// Current price for one store: the person's own price wins over the estimate.
-export function priceOf(ing, store, overrides = {}) {
-  const own = overrides[ing.id]?.[store];
-  if (own && own.price != null) return { price: own.price, own: true, at: own.at };
-  const est = ing.prices?.[store];
-  return est == null ? null : { price: est, own: false, at: null };
+// Prices are typed by hand: what was paid and how much it bought.
+// prices: { ingredientId: { price, amount, unit, at } }
+export const PRICE_UNITS = [['g', 'g'], ['kg', 'kg'], ['ml', 'ml'], ['l', 'L'], ['pcs', 'pieces']];
+const UNIT_WORD = Object.fromEntries(PRICE_UNITS);
+// ml counts as grams, as everywhere else in the app. A piece uses the ingredient's usual weight.
+export function gramsOf(amount, unit, ing) {
+  return { g: amount, kg: amount * 1000, ml: amount, l: amount * 1000, pcs: amount * (ing?.each || ing?.pack || 1) }[unit] ?? amount;
+}
+export const defaultPriceUnit = (ing) => (ing?.each ? 'pcs' : /\d\s*(ml|l)\b/i.test(ing?.packLabel || '') ? 'ml' : 'g');
+export const amountLabel = (amount, unit) => `${fmtQty(amount)} ${unit === 'pcs' && amount === 1 ? 'piece' : UNIT_WORD[unit] || unit}`;
+
+export function priceOf(ing, prices = {}) {
+  if (!ing) return null;
+  if (ing.free) return { price: 0, g: ing.pack, label: ing.packLabel, own: false };
+  const own = prices[ing.id];
+  if (!own || !(own.price >= 0) || !(own.amount > 0)) return null;
+  return { price: own.price, g: gramsOf(own.amount, own.unit, ing), label: amountLabel(own.amount, own.unit), own: true, at: own.at };
+}
+
+// Price for a handy reference amount, to compare packs: per kg, per litre or per piece.
+export function unitPrice(entry, ing) {
+  if (!entry || !(entry.amount > 0)) return null;
+  if (entry.unit === 'pcs') return `${aud(entry.price / entry.amount)} each`;
+  const per = entry.price / gramsOf(entry.amount, entry.unit, ing);
+  return ['ml', 'l'].includes(entry.unit) ? `${aud(per * 1000)} per L` : `${aud(per * 1000)} per kg`;
+}
+
+// Older versions kept a price per store for the app's standard pack; keep the first one found.
+export function migratePrices(prices, cat) {
+  const out = {};
+  for (const [id, v] of Object.entries(prices || {})) {
+    if (!v) continue;
+    if (v.price != null) { out[id] = v; continue; }
+    const first = ['aldi', 'coles', 'woolies'].map((k) => v[k]).find((x) => x && x.price != null);
+    const ing = cat.get(id);
+    if (first && ing) out[id] = { price: first.price, amount: ing.pack, unit: /\d\s*(ml|l)\b/i.test(ing.packLabel) ? 'ml' : 'g', at: first.at };
+  }
+  return out;
 }
 
 // Everything the recipe screen shows, given the portion changes.
@@ -39,8 +66,8 @@ export function viewRecipe(recipe, adj = {}, cat, overrides = {}) {
   const base = recipe.servings || 1;
   const servings = Math.max(0.5, adj.servings || base);
   const per = { kcal: recipe.kcal, p: recipe.p, c: recipe.c, f: recipe.f };
-  const cost = Object.fromEntries(STORES.map((s) => [s.id, 0]));
-  const missing = Object.fromEntries(STORES.map((s) => [s.id, []]));
+  let total = 0;
+  const missing = [];
   const items = recipe.items.map((it, idx) => {
     const ing = it.ing ? cat.get(it.ing) : null;
     const baseG = (it.g || 0) / base;
@@ -51,25 +78,17 @@ export function viewRecipe(recipe, adj = {}, cat, overrides = {}) {
     }
     const totalG = g1 * servings;
     const q = it.q == null ? null : (it.q / base) * ratio * servings;
-    // What the amount used costs at each store, as a share of the pack.
-    const offers = ing && it.q != null ? STORES.map((s) => {
-      const p = priceOf(ing, s.id, overrides);
-      return { id: s.id, name: s.name, pack: p?.price ?? null, own: !!p?.own, perServe: p ? (g1 / ing.pack) * p.price : null, total: p ? (totalG / ing.pack) * p.price : null };
-    }) : null;
+    // What the amount used costs, as a share of the pack the person priced.
+    const p = ing ? priceOf(ing, overrides) : null;
+    const cost = ing && it.q != null ? { perServe: p ? (g1 / p.g) * p.price : null, total: p ? (totalG / p.g) * p.price : null } : null;
     if (ing && totalG > 0 && !it.optional) {
-      for (const s of STORES) {
-        const p = priceOf(ing, s.id, overrides);
-        if (p) cost[s.id] += (totalG / ing.pack) * p.price;
-        else missing[s.id].push(ing.name);
-      }
+      if (p) total += (totalG / p.g) * p.price;
+      else missing.push(ing.name);
     }
-    return { ...it, idx, ingredient: ing, offers, baseG, perG: g1, totalG, qty: q, changed: Math.abs(g1 - baseG) > 0.05 };
+    return { ...it, idx, ingredient: ing, price: p, cost, baseG, perG: g1, totalG, qty: q, changed: Math.abs(g1 - baseG) > 0.05 };
   });
   for (const k of MACROS) per[k] = Math.max(0, per[k]);
-  const stores = STORES.map((s) => ({ ...s, total: cost[s.id], perServe: cost[s.id] / servings, missing: missing[s.id] }));
-  // Cheapest store among those with the fewest ingredients still unpriced.
-  const best = stores.reduce((a, b) => (b.missing.length < a.missing.length || (b.missing.length === a.missing.length && b.total < a.total) ? b : a));
-  return { recipe, servings, items, per, stores, best };
+  return { recipe, servings, items, per, cost: { total, perServe: total / servings, missing: [...new Set(missing)] } };
 }
 
 export const fmtQty = (n) => {
@@ -209,7 +228,7 @@ export function suggest(recipes, history, cat, overrides, adjust, opts) {
     const taste = { 5: 1, 4: 0.8, 3: 0.5, 2: 0.2 }[stars] ?? 0.55;
     const scoreMacros = macro && mealType(r) === 'meal';
     const fit = scoreMacros ? macroFit(view.per, target) : 0;
-    const cheap = view.best.missing.length ? 0.5 : Math.max(0, 1 - view.best.perServe / 9);
+    const cheap = view.cost.missing.length ? 0.5 : Math.max(0, 1 - view.cost.perServe / 9);
     const quick = r.mins ? Math.max(0, 1 - r.mins / 75) : 0.4;
     const jitter = hash(`${r.id}:${opts.seed ?? ''}`);
     const rescue = soon.size ? [...new Set(r.items.filter((it) => !it.optional && soon.has(it.ing)).map((it) => it.ing))] : [];
@@ -277,31 +296,20 @@ export function shoppingList(plan, cat, overrides = {}, have = new Set(), pantry
     // After cooking, a staple should still be at its minimum.
     const keep = low.has(ing.id) || (entry?.min > 0 && entry.g != null) ? entry.min : 0;
     const short = enough ? 0 : Math.max(0, line.g + keep - (entry?.g || 0));
-    const packs = Math.max(1, Math.ceil(short / ing.pack - 1e-9));
-    const offers = STORES.map((s) => {
-      const p = priceOf(ing, s.id, overrides);
-      return { store: s.id, name: s.name, price: p?.price ?? null, own: !!p?.own, cost: p ? p.price * packs : null };
-    });
-    const row = { ...line, recipes: [...line.recipes], packs, offers, best: bestOffer(offers), atHome, short, low: low.has(ing.id) };
-    if (offers.every((o) => o.cost === 0)) continue; // tap water and the like
+    if (ing.free) continue; // tap water and the like
+    // Whole packs of the size the person buys, or the app's usual pack until they price it.
+    const p = priceOf(ing, overrides);
+    const packG = p?.g || ing.pack;
+    const packs = Math.max(1, Math.ceil(short / packG - 1e-9));
+    const row = { ...line, recipes: [...line.recipes], packs, packG, packLabel: p?.label ?? null, cost: p ? p.price * packs : null, atHome, short, low: low.has(ing.id) };
     if (short <= 0) owned.push(row);
     else buy.push(row);
   }
   buy.sort((a, b) => a.ingredient.aisle.localeCompare(b.ingredient.aisle) || a.ingredient.name.localeCompare(b.ingredient.name));
-  const totals = STORES.map((s) => {
-    let sum = 0;
-    const absent = [];
-    for (const row of buy) {
-      const o = row.offers.find((x) => x.store === s.id);
-      if (o.cost == null) absent.push(row.ingredient.name);
-      else sum += o.cost;
-    }
-    return { ...s, total: sum, absent };
-  });
-  const mix = buy.reduce((n, row) => n + (row.best?.cost ?? 0), 0);
-  return { buy, owned, totals, mix, toTaste: [...toTaste].map((id) => cat.get(id)) };
+  const total = buy.reduce((n, row) => n + (row.cost ?? 0), 0);
+  const absent = buy.filter((row) => row.cost == null).map((row) => row.ingredient.name);
+  return { buy, owned, total, absent, toTaste: [...toTaste].map((id) => cat.get(id)) };
 }
-const bestOffer = (offers) => offers.filter((o) => o.cost != null).reduce((a, b) => (!a || b.cost < a.cost ? b : a), null);
 
 // Reads one typed ingredient line, for recipes added by hand.
 export function parseIngredientLine(line, rows) {
@@ -336,7 +344,7 @@ export function readPack(data) {
 
 export const aud = (n) => `$${n.toFixed(2)}`;
 // A recipe's price per serve, or nothing until every ingredient has one.
-export const costPerServe = (view) => (view.best.missing.length ? null : aud(view.best.perServe));
+export const costPerServe = (view) => (view.cost.missing.length ? null : aud(view.cost.perServe));
 // Small ingredient costs: a pinch of salt shouldn't read as $0.00.
 export const audSmall = (n) => (n == null ? '–' : n > 0 && n < 0.01 ? '<1c' : aud(n));
 
