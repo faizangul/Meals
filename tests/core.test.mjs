@@ -4,6 +4,10 @@ import { readFileSync } from 'node:fs';
 import * as C from '../core.js';
 
 const { ingredients } = JSON.parse(readFileSync(new URL('../data/ingredients.json', import.meta.url), 'utf8'));
+// The app ships without prices; tests give each ingredient made-up ones (ALDI lacks turkey mince).
+for (const [i, r] of ingredients.entries()) {
+  if (r.id !== 'water') r.prices = { aldi: r.id === 'turkey_mince' ? null : 2 + (i % 7), coles: 3 + (i % 5), woolies: 3.5 + (i % 4) };
+}
 const cat = C.indexCatalogue(ingredients);
 const DAY = 86400000;
 const NOW = Date.UTC(2026, 10, 10);
@@ -54,11 +58,11 @@ test('cost follows the amount used and the store price', () => {
   assert.ok(Math.abs(coles.perServe - want / 4) < 1e-6);
 });
 
-test('a price the person typed replaces the estimate', () => {
-  const v = C.viewRecipe(recipe(), {}, cat, { chicken_breast: { coles: { price: 10, at: NOW } } });
+test('a price the person typed replaces the starting one', () => {
+  const v = C.viewRecipe(recipe(), {}, cat, { chicken_breast: { coles: { price: 0.5, at: NOW } } });
   const base = C.viewRecipe(recipe(), {}, cat);
   assert.ok(v.stores.find((s) => s.id === 'coles').total < base.stores.find((s) => s.id === 'coles').total);
-  assert.equal(C.priceOf(cat.get('chicken_breast'), 'coles', { chicken_breast: { coles: { price: 10, at: NOW } } }).own, true);
+  assert.equal(C.priceOf(cat.get('chicken_breast'), 'coles', { chicken_breast: { coles: { price: 0.5, at: NOW } } }).own, true);
 });
 
 test('a store without an item is reported, not priced at zero', () => {
@@ -177,10 +181,25 @@ test('the macro starting point adds back up to its calories', () => {
   assert.ok(Math.abs(t.p * 4 + t.c * 4 + t.f * 9 - t.kcal) < 15);
 });
 
+test('the app ships with no prices, apart from free tap water', () => {
+  const raw = JSON.parse(readFileSync(new URL('../data/ingredients.json', import.meta.url), 'utf8')).ingredients;
+  for (const r of raw) assert.ok(Object.values(r.prices).every((p) => (r.id === 'water' ? p === 0 : p == null)), r.id);
+});
+
+test('a recipe shows no price until every ingredient has one', () => {
+  const bare = C.indexCatalogue(JSON.parse(readFileSync(new URL('../data/ingredients.json', import.meta.url), 'utf8')).ingredients);
+  const r = recipe();
+  assert.equal(C.costPerServe(C.viewRecipe(r, {}, bare)), null);
+  const typed = { chicken_breast: { coles: { price: 12, at: NOW } }, rice_cooked: { coles: { price: 3, at: NOW } } };
+  const v = C.viewRecipe(r, {}, bare, typed);
+  assert.equal(v.best.id, 'coles');
+  assert.ok(C.costPerServe(v).startsWith('$'));
+});
+
 test('the shared ingredient table has no gaps', () => {
   for (const r of ingredients) {
     assert.ok(r.pack > 0, r.id);
-    assert.ok(Object.values(r.prices).some((p) => p != null), r.id);
+
     for (const k of ['kcal', 'p', 'c', 'f']) assert.ok(Number.isFinite(r[k]), r.id);
   }
 });
@@ -231,8 +250,3 @@ test('amounts read naturally', () => {
   assert.equal(C.audSmall(null), '–');
 });
 
-test('store links search for the item', () => {
-  assert.match(C.storeLink('coles', 'chicken breast'), /coles\.com\.au.*chicken%20breast/);
-  assert.match(C.storeLink('woolies', 'eggs'), /woolworths\.com\.au.*eggs/);
-  assert.match(C.storeLink('aldi', 'eggs'), /aldi\.com\.au.*eggs/);
-});

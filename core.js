@@ -67,9 +67,8 @@ export function viewRecipe(recipe, adj = {}, cat, overrides = {}) {
   });
   for (const k of MACROS) per[k] = Math.max(0, per[k]);
   const stores = STORES.map((s) => ({ ...s, total: cost[s.id], perServe: cost[s.id] / servings, missing: missing[s.id] }));
-  const complete = stores.filter((s) => !s.missing.length);
-  const pool = complete.length ? complete : stores;
-  const best = pool.reduce((a, b) => (b.total < a.total ? b : a));
+  // Cheapest store among those with the fewest ingredients still unpriced.
+  const best = stores.reduce((a, b) => (b.missing.length < a.missing.length || (b.missing.length === a.missing.length && b.total < a.total) ? b : a));
   return { recipe, servings, items, per, stores, best };
 }
 
@@ -210,7 +209,7 @@ export function suggest(recipes, history, cat, overrides, adjust, opts) {
     const taste = { 5: 1, 4: 0.8, 3: 0.5, 2: 0.2 }[stars] ?? 0.55;
     const scoreMacros = macro && mealType(r) === 'meal';
     const fit = scoreMacros ? macroFit(view.per, target) : 0;
-    const cheap = Math.max(0, 1 - view.best.perServe / 9);
+    const cheap = view.best.missing.length ? 0.5 : Math.max(0, 1 - view.best.perServe / 9);
     const quick = r.mins ? Math.max(0, 1 - r.mins / 75) : 0.4;
     const jitter = hash(`${r.id}:${opts.seed ?? ''}`);
     const rescue = soon.size ? [...new Set(r.items.filter((it) => !it.optional && soon.has(it.ing)).map((it) => it.ing))] : [];
@@ -336,6 +335,8 @@ export function readPack(data) {
 }
 
 export const aud = (n) => `$${n.toFixed(2)}`;
+// A recipe's price per serve, or nothing until every ingredient has one.
+export const costPerServe = (view) => (view.best.missing.length ? null : aud(view.best.perServe));
 // Small ingredient costs: a pinch of salt shouldn't read as $0.00.
 export const audSmall = (n) => (n == null ? '–' : n > 0 && n < 0.01 ? '<1c' : aud(n));
 
@@ -350,15 +351,6 @@ export function fmtAmount(n, unit) {
   return fmtQty(n);
 }
 
-// Opens each store's own search, where the real shelf price is shown.
-export function storeLink(store, query) {
-  const q = encodeURIComponent(query.trim());
-  return {
-    aldi: `https://www.aldi.com.au/results?q=${q}`,
-    coles: `https://www.coles.com.au/search/products?q=${q}`,
-    woolies: `https://www.woolworths.com.au/shop/search/products?searchTerm=${q}`,
-  }[store];
-}
 
 // ---------- Pantry
 // Dates are local calendar days as 'YYYY-MM-DD', so a use-by never drifts a day with time zones.
