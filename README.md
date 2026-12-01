@@ -8,6 +8,7 @@ A phone-first web app for deciding what to cook: suggestions that learn from you
 - **Pantry.** Keep track of what's at home with use-by dates (estimated per aisle, editable) and a minimum level for staples. The shopping list only buys what you're short of, staples below their minimum are added by themselves, ticked items go into the pantry in one tap, and cooking a meal takes what it used back out.
 - **Use it before it goes off.** Things expiring within 3 days show on Today, and meals that use them move up the suggestions.
 - **3-week rotation.** Plan tab builds weeks A, B and C with no meal repeated across them, favouring meals in the same week that share fresh ingredients. Swap any meal, then add the week to your plan.
+- **Your own ingredients.** Add anything the built-in list lacks (You → My ingredients, or just type a new name in Prices or Pantry), with a section, optional piece weight and optional macros per 100 g. They work like built-in ones in prices, pantry, shopping and hand-added recipes.
 - **Start from scratch.** You → Erase all recipes (keeps targets, prices and pantry), or erase everything.
 - **Everything stays on the device.** No accounts, no server.
 

@@ -146,11 +146,11 @@ nav.bottom svg{width:24px;height:24px;stroke:currentColor;fill:none;stroke-width
 <input type="file" id="file" hidden>
 <script type="module">
 import * as C from './core.js';
-const BUILD = 6;
+const BUILD = 7;
 const KS = 'meals.state.v1', KR = 'meals.recipes.v1', KC = 'meals.catalogue.v1';
 const load = (k, d) => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch { return d; } };
 const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { toast('Could not save on this device'); return false; } };
-const blank = () => ({ onboarded: false, mode: 'casual', target: { kcal: 2000, p: 150, c: 200, f: 60, meals: 3 }, diet: [], store: 'mix', history: {}, adjust: {}, plan: [], checked: {}, have: [], prices: {}, type: 'meal', seed: 0, pantry: {}, rotation: { start: null, weeks: [[], [], []], perWeek: 4 } });
+const blank = () => ({ onboarded: false, mode: 'casual', target: { kcal: 2000, p: 150, c: 200, f: 60, meals: 3 }, diet: [], store: 'mix', history: {}, adjust: {}, plan: [], checked: {}, have: [], prices: {}, type: 'meal', seed: 0, pantry: {}, rotation: { start: null, weeks: [[], [], []], perWeek: 4 }, custom: [] });
 const st = Object.assign(blank(), load(KS, {}));
 // Older versions kept a plain "have it" list; those become pantry items with an unknown amount.
 function migrate() {
@@ -158,11 +158,14 @@ function migrate() {
   for (const id of st.have || []) st.pantry[id] ||= { g: null };
   st.have = [];
   if (!st.rotation?.weeks) st.rotation = blank().rotation;
+  if (!Array.isArray(st.custom)) st.custom = [];
 }
 migrate();
 const today = () => C.dayKey();
 let recipes = load(KR, []);
-let rows = [], cat = new Map();
+let base = [], rows = [], cat = new Map();
+// The built-in list plus your own ingredients.
+const rebuildCat = () => { rows = C.withOwn(st.custom, base); cat = C.indexCatalogue(rows); };
 const persist = () => save(KS, st);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const $ = (s) => document.querySelector(s);
@@ -184,7 +187,7 @@ const route = () => (location.hash.slice(1) || 'today').split('/');
 function nav() {
   const [r] = route();
   const tabs = [['today', 'Today'], ['recipes', 'Recipes'], ['plan', 'Plan'], ['pantry', 'Pantry'], ['shop', 'Shop'], ['you', 'You']];
-  const here = r === 'prices' ? 'you' : r;
+  const here = r === 'prices' || r === 'ingredients' ? 'you' : r;
   const soon = cat.size ? C.expiringSoon(st.pantry, cat, today(), 1).length : 0;
   const badge = (k) => (k === 'shop' && st.plan.length ? `<span class="badge">${st.plan.length}</span>` : k === 'pantry' && soon ? `<span class="badge">${soon}</span>` : '');
   $('#navslot').innerHTML = r === 'r' ? '' : `<nav class="bottom">${tabs.map(([k, n]) => `<a href="#${k}" class="${here === k ? 'on' : ''}" ${here === k ? 'aria-current="page"' : ''}><svg viewBox="0 0 24 24" aria-hidden="true">${icons[k]}</svg>${n}${badge(k)}</a>`).join('')}</nav>`;
@@ -198,7 +201,7 @@ function render() {
   nav();
   const [r, id] = route();
   if (r === 'r') renderRecipe(decodeURIComponent(id));
-  else ({ today: renderToday, recipes: renderRecipes, plan: renderPlan, pantry: renderPantry, shop: renderShop, prices: renderPrices, you: renderYou }[r] || renderToday)();
+  else ({ today: renderToday, recipes: renderRecipes, plan: renderPlan, pantry: renderPantry, shop: renderShop, prices: renderPrices, ingredients: renderIngredients, you: renderYou }[r] || renderToday)();
   scrollTo(0, y);
   if (openItem != null && r === 'r') paintItem();
 }
@@ -433,7 +436,7 @@ function pantrySheet(id) {
   const num = (g) => (g == null ? '' : C.fmtQty(fromG(g, unit, ing)));
   const units = UNITS(ing).map(([v, n]) => `<option value="${v}" ${v === unit ? 'selected' : ''}>${esc(n)}</option>`).join('');
   sheet(`<h2>${ing ? esc(ing.name) : 'Add to pantry'}</h2>
-  ${ing ? `<p class="small mute" style="margin-top:3px">${esc(ing.aisle)} · ${esc(ing.packLabel)}</p>` : `<label class="field"><span>Item</span><input id="pi-name" list="pi-list" placeholder="Start typing, e.g. chicken" autocomplete="off"></label><datalist id="pi-list">${rows.filter((r) => r.id !== 'water').map((r) => `<option value="${esc(r.name)}">`).join('')}</datalist>`}
+  ${ing ? `<p class="small mute" style="margin-top:3px">${esc(ing.aisle)} · ${esc(ing.packLabel)}</p>` : `<label class="field"><span>Item</span><input id="pi-name" list="pi-list" placeholder="Start typing, e.g. chicken" autocomplete="off"></label><p class="small mute" style="margin-top:5px">Not in the list? Type its name and you can add it as your own.</p><datalist id="pi-list">${rows.filter((r) => r.id !== 'water').map((r) => `<option value="${esc(r.name)}">`).join('')}</datalist>`}
   <input type="hidden" id="pi-id" value="${esc(id || '')}">
   <label class="field"><span>How much you have</span><div class="unitrow"><input id="pi-g" inputmode="decimal" value="${num(e.g)}" placeholder="Leave blank if not sure"><select id="pi-unit">${units}</select></div></label>
   <label class="field"><span>Use by</span><input id="pi-use" type="date" value="${esc(e.useBy || (ing ? C.defaultUseBy(ing, today()) : ''))}"></label>
@@ -441,22 +444,67 @@ function pantrySheet(id) {
   <label class="field"><span>Always keep at least (optional)</span><input id="pi-min" inputmode="decimal" value="${num(e.min)}" placeholder="e.g. for rice, oats, eggs"></label>
   <p class="small mute" style="margin-top:5px">Below this, it goes on your shopping list by itself.</p>
   <button class="btn main wide" style="margin-top:16px" data-a="psave">Save</button>
-  ${id ? `<button class="btn wide" style="margin-top:8px" data-a="pgone" data-v="${esc(id)}">Used it up or binned it</button>` : ''}
+  ${id && st.pantry[id] ? `<button class="btn wide" style="margin-top:8px" data-a="pgone" data-v="${esc(id)}">Used it up or binned it</button>` : ''}
   <button class="btn quiet wide" data-a="close">Cancel</button>`);
 }
-const pickedIng = () => { const id = $('#pi-id').value; if (id) return cat.get(id); const q = ($('#pi-name')?.value || '').trim().toLowerCase(); return q ? rows.find((r) => r.name.toLowerCase() === q) || rows.find((r) => r.name.toLowerCase().includes(q)) : null; };
+const byName = (q) => { q = String(q || '').trim().toLowerCase(); return q ? rows.find((r) => r.id !== 'water' && r.name.toLowerCase() === q) || null : null; };
+const pickedIng = () => { const id = $('#pi-id').value; return id ? cat.get(id) : byName($('#pi-name')?.value); };
 function savePantry() {
   const ing = pickedIng();
-  if (!ing) { toast('Pick an item from the list'); return; }
+  if (!ing) { const name = ($('#pi-name')?.value || '').trim(); if (!name) { toast('Type an item'); return; } ingSheet(null, name, 'pantry'); return; }
   const unit = $('#pi-unit').value;
   const read = (el) => { const v = parseFloat($(el).value); return Number.isFinite(v) && v >= 0 ? Math.round(toG(v, unit, ing)) : null; };
   const g = read('#pi-g');
   const min = read('#pi-min');
   const useBy = $('#pi-use').value || C.defaultUseBy(ing, today());
-  const editing = !!$('#pi-id').value;
+  const editing = !!$('#pi-id').value && !!st.pantry[ing.id];
   st.pantry = editing || !st.pantry[ing.id] ? { ...st.pantry, [ing.id]: { g, useBy } } : C.addToPantry(st.pantry, ing, g ?? 0, today(), useBy);
   if (min) st.pantry[ing.id].min = min; else delete st.pantry[ing.id].min;
   persist(); closeSheet(); render(); toast(editing ? 'Saved' : `${ing.name} added`);
+}
+
+// ---------- Your own ingredients
+const macroText = (r) => (r.kcal || r.p || r.c || r.f ? `${Math.round(r.kcal)} kcal · ${C.fmtQty(r.p)}g protein per 100 g` : 'No macros');
+function renderIngredients() {
+  const head = `<button class="back" data-a="back">‹ You</button><div class="row between"><h1>My ingredients</h1><button class="btn" data-a="ingadd">Add</button></div>`;
+  if (!st.custom.length) { app.innerHTML = `${head}<div class="empty"><h2>None yet</h2><p style="margin:8px 0 16px">Add things the built-in list doesn't have. You can then price them, keep them in your pantry and use them in recipes you add.</p><button class="btn main" data-a="ingadd">Add an ingredient</button></div>`; return; }
+  app.innerHTML = `${head}<p class="small mute">Used like any other ingredient: in Prices, Pantry and recipes you add by hand.</p>
+  <div class="list" style="margin-top:12px">${[...st.custom].sort((a, b) => a.name.localeCompare(b.name)).map((r) => `<button class="line" data-a="ingedit" data-v="${esc(r.id)}"><div class="grow"><b>${esc(r.name)}</b><div class="small mute">${esc([r.aisle, r.each ? `1 piece ≈ ${C.fmtQty(r.each)} g` : '', macroText(r)].filter(Boolean).join(' · '))}</div></div><span class="chev" aria-hidden="true">›</span></button>`).join('')}</div>`;
+}
+let ingBack = null;
+function ingSheet(id, presetName = '', back = null, draft = null) {
+  ingBack = back ? { to: back, draft } : null;
+  const r = id ? st.custom.find((x) => x.id === id) : null;
+  const v = (k) => (r && r[k] ? C.fmtQty(r[k]) : '');
+  sheet(`<h2>${r ? 'Edit ingredient' : 'New ingredient'}</h2>${!r && presetName ? `<p class="small mute" style="margin-top:3px">“${esc(presetName)}” isn't in the list yet. Add it as your own.</p>` : ''}
+  <input type="hidden" id="ig-id" value="${esc(id || '')}">
+  <label class="field"><span>Name</span><input id="ig-name" value="${esc(r?.name || presetName)}" placeholder="e.g. Firm tofu"></label>
+  <label class="field"><span>Section</span><select id="ig-aisle">${C.AISLES.map((a) => `<option ${a === (r?.aisle || 'Pantry') ? 'selected' : ''}>${esc(a)}</option>`).join('')}</select></label>
+  <p class="small mute" style="margin-top:5px">Sets where it sits on your shopping list and its typical use-by.</p>
+  <label class="field"><span>Weight of one piece in grams (optional)</span><input id="ig-each" inputmode="decimal" value="${v('each')}" placeholder="e.g. 60 for an egg"></label>
+  <p class="small mute" style="margin-top:5px">Lets you price and count it in pieces.</p>
+  <p class="small mute" style="margin-top:14px">Macros per 100 g (optional, from the label). Blank counts as 0.</p>
+  <div class="grid2"><label class="field"><span>Calories</span><input id="ig-kcal" inputmode="decimal" value="${v('kcal')}"></label><label class="field"><span>Protein (g)</span><input id="ig-p" inputmode="decimal" value="${v('p')}"></label><label class="field"><span>Carbs (g)</span><input id="ig-c" inputmode="decimal" value="${v('c')}"></label><label class="field"><span>Fat (g)</span><input id="ig-f" inputmode="decimal" value="${v('f')}"></label></div>
+  <button class="btn main wide" style="margin-top:16px" data-a="ingsave">Save</button>
+  ${r ? `<button class="btn wide danger" style="margin-top:8px" data-a="ingdel" data-v="${esc(r.id)}">Delete ingredient</button>` : ''}
+  <button class="btn quiet wide" data-a="close">Cancel</button>`);
+}
+function saveIng() {
+  const id = $('#ig-id').value || null;
+  let ing;
+  try { ing = C.makeIngredient({ name: $('#ig-name').value, aisle: $('#ig-aisle').value, each: $('#ig-each').value, kcal: $('#ig-kcal').value, p: $('#ig-p').value, c: $('#ig-c').value, f: $('#ig-f').value }, id); } catch (err) { toast(err.message); return; }
+  const clash = rows.find((r) => r.id !== ing.id && r.name.toLowerCase() === ing.name.toLowerCase());
+  if (clash) { toast(`“${clash.name}” is already in the list`); return; }
+  st.custom = id ? st.custom.map((x) => (x.id === id ? ing : x)) : [...st.custom, ing];
+  rebuildCat();
+  const back = ingBack; ingBack = null;
+  if (back?.to === 'price' && back.draft?.price >= 0 && back.draft?.amount > 0) {
+    st.prices[ing.id] = { ...back.draft, at: Date.now() }; persist(); closeSheet(); render(); toast(`${ing.name} added and priced`); return;
+  }
+  persist(); render();
+  if (back?.to === 'price') { priceSheet(ing.name); return; }
+  if (back?.to === 'pantry') { pantrySheet(ing.id); toast(`${ing.name} added. Now say how much you have`); return; }
+  closeSheet(); toast(id ? 'Saved' : `${ing.name} added`);
 }
 
 // ---------- Plan: three-week rotation
@@ -551,19 +599,20 @@ function paintPrices() {
   const q = pq.q.trim().toLowerCase();
   $('#pres').innerHTML = pricedIds().map((id) => cat.get(id)).filter((r) => !q || r.name.toLowerCase().includes(q)).sort((a, b) => a.name.localeCompare(b.name)).map((r) => `<div><div class="card" style="margin-bottom:8px;padding:12px 14px"><div class="row between"><span><span class="name">${esc(r.name)}</span> <span class="small mute">${esc(r.packLabel)}</span></span><button class="link" data-a="priceoff" data-v="${esc(r.id)}">Remove</button></div>${priceForm(r)}<p class="small mute uprice" style="margin-top:6px">${esc(C.unitPrice(st.prices[r.id], r) || '')}</p></div></div>`).join('') || '<p class="empty">No prices match.</p>';
 }
-function priceSheet() {
+function priceSheet(presetName = '') {
   const taken = new Set(pricedIds());
   sheet(`<h2>Add a price</h2>
-  <label class="field"><span>Item</span><input id="pa-name" list="pa-list" placeholder="Start typing, e.g. chicken" autocomplete="off"></label><datalist id="pa-list">${rows.filter((r) => r.id !== 'water' && !taken.has(r.id)).map((r) => `<option value="${esc(r.name)}">`).join('')}</datalist>
+  <label class="field"><span>Item</span><input id="pa-name" list="pa-list" placeholder="Start typing, e.g. chicken" autocomplete="off" value="${esc(presetName)}"></label><p class="small mute" style="margin-top:5px">Not in the list? Type its name and you can add it as your own.</p><datalist id="pa-list">${rows.filter((r) => r.id !== 'water' && !taken.has(r.id)).map((r) => `<option value="${esc(r.name)}">`).join('')}</datalist>
   ${priceForm(null, 'pa-')}
   <p class="small mute" style="margin-top:6px">What you paid, and how much was in it. For example $8 for 500 g, $3 for 2 L, or $6 for 12 pieces.</p>
   <button class="btn main wide" style="margin-top:16px" data-a="pricesave">Save</button><button class="btn quiet wide" data-a="close">Cancel</button>`);
 }
 function savePrice() {
-  const q = $('#pa-name').value.trim().toLowerCase();
-  const ing = q && (rows.find((r) => r.name.toLowerCase() === q) || rows.find((r) => r.id !== 'water' && r.name.toLowerCase().includes(q)));
-  if (!ing) { toast('Pick an item from the list'); return; }
+  const name = $('#pa-name').value.trim();
+  const ing = byName(name);
   const price = parseFloat($('#pa-price').value), amount = parseFloat($('#pa-amt').value);
+  if (!name) { toast('Type an item'); return; }
+  if (!ing) { ingSheet(null, name, 'price', { price, amount, unit: $('#pa-unit').value }); return; }
   if (!(price >= 0)) { toast('Type the price'); return; }
   if (!(amount > 0)) { toast('Type how much you got'); return; }
   st.prices[ing.id] = { price, amount, unit: $('#pa-unit').value, at: Date.now() };
@@ -584,8 +633,9 @@ function renderYou() {
   <div class="chips" style="margin:0">${['chicken', 'beef', 'pork', 'seafood', 'turkey'].map((d) => `<button class="chip ${st.diet.includes(d) ? 'on' : ''}" data-a="diet" data-v="${d}">${d[0].toUpperCase() + d.slice(1)}</button>`).join('')}</div>
   <h3>Recipes</h3>
   <div class="card"><p>${recipes.length} recipes on this device.</p><div class="row wrap" style="margin-top:10px"><button class="btn" data-a="import">Import file</button><button class="btn" data-a="add">Add by hand</button></div></div>
-  <h3>Prices</h3>
+  <h3>Prices and ingredients</h3>
   <a class="card line" href="#prices" style="padding:14px 16px"><div class="grow"><b>Ingredient prices</b><div class="small mute">${pricedCount()} ${pricedCount() === 1 ? 'item' : 'items'} priced so far. Add them by hand.</div></div><span class="chev" aria-hidden="true">›</span></a>
+  <a class="card line" href="#ingredients" style="padding:14px 16px;margin-top:8px"><div class="grow"><b>My ingredients</b><div class="small mute">${st.custom.length ? `${st.custom.length} added` : "Add things the built-in list doesn't have"}</div></div><span class="chev" aria-hidden="true">›</span></a>
   <h3>Your data</h3>
   <div class="card"><p class="small mute">Everything stays on this device. Save a backup before changing phones.</p><div class="row wrap" style="margin-top:10px"><button class="btn" data-a="backup">Save backup</button><button class="btn" data-a="restore">Restore</button></div></div>
   <h3>Start from scratch</h3>
@@ -593,12 +643,12 @@ function renderYou() {
   <button class="btn quiet wide" style="margin-top:14px" data-a="again">Run setup again</button>`;
 }
 function wipeSheet(all) {
-  sheet(all ? `<h2>Erase everything?</h2><p class="mute" style="margin-top:6px">Recipes, ratings, plan, rotation, pantry, prices you typed and your targets all go. Meals starts like new.</p>
+  sheet(all ? `<h2>Erase everything?</h2><p class="mute" style="margin-top:6px">Recipes, ratings, plan, rotation, pantry, your prices, your own ingredients and your targets all go. Meals starts like new.</p>
   <button class="btn wide" style="margin-top:16px" data-a="backup">Save a backup first</button>
   <button class="btn main danger wide" style="margin-top:8px" data-a="wipego" data-v="all">Erase everything</button>
   <button class="btn quiet wide" data-a="close">Cancel</button>`
   : `<h2>Erase all recipes?</h2><p class="mute" style="margin-top:6px">This removes the ${recipes.length} ${recipes.length === 1 ? 'recipe' : 'recipes'} on this device, plus their ratings, portion changes, your plan and your 3-week rotation.</p>
-  <p class="small mute" style="margin-top:8px">Your targets, prices and pantry stay. Your recipe file isn't touched, so you can import it again later.</p>
+  <p class="small mute" style="margin-top:8px">Your targets, prices, pantry and own ingredients stay. Your recipe file isn't touched, so you can import it again later.</p>
   <button class="btn wide" style="margin-top:16px" data-a="backup">Save a backup first</button>
   <button class="btn main danger wide" style="margin-top:8px" data-a="wipego" data-v="recipes">Erase recipes</button>
   <button class="btn quiet wide" data-a="close">Cancel</button>
@@ -677,7 +727,7 @@ $('#file').addEventListener('change', async (e) => {
     const data = JSON.parse(await file.text());
     if (fileMode === 'restore') {
       if (data.format !== 'meals-backup' || !data.state) throw new Error('That file is not a Meals backup.');
-      Object.assign(st, blank(), data.state); migrate(); st.prices = C.migratePrices(st.prices, cat); recipes = data.recipes || []; persist(); save(KR, recipes); toast('Backup restored');
+      Object.assign(st, blank(), data.state); migrate(); rebuildCat(); st.prices = C.migratePrices(st.prices, cat); recipes = data.recipes || []; persist(); save(KR, recipes); toast('Backup restored');
     } else {
       const incoming = C.readPack(data);
       const ids = new Set(incoming.map((r) => r.id));
@@ -750,14 +800,22 @@ const A = {
     for (const id of ids) st.plan.push({ id, at: Date.now() });
     persist(); toast(`${ids.length} ${ids.length === 1 ? 'meal' : 'meals'} added. Here's what to buy`); location.hash = '#shop';
   },
-  priceadd: priceSheet,
+  priceadd: () => priceSheet(),
+  ingadd: () => ingSheet(null),
+  ingedit: (e) => ingSheet(e.dataset.v),
+  ingsave: saveIng,
+  ingdel: (e) => {
+    const id = e.dataset.v, name = cat.get(id)?.name;
+    st.custom = st.custom.filter((x) => x.id !== id); delete st.prices[id]; delete st.pantry[id];
+    rebuildCat(); persist(); closeSheet(); render(); toast(`${name} deleted`);
+  },
   pricesave: savePrice,
   priceoff: (e) => { delete st.prices[e.dataset.v]; persist(); render(); toast('Price removed'); },
   wipe: () => wipeSheet(false),
   wipeall: () => wipeSheet(true),
   wipego: (e) => {
     recipes = []; save(KR, recipes);
-    if (e.dataset.v === 'all') { for (const k of Object.keys(st)) delete st[k]; Object.assign(st, blank()); }
+    if (e.dataset.v === 'all') { for (const k of Object.keys(st)) delete st[k]; Object.assign(st, blank()); rebuildCat(); }
     else Object.assign(st, { history: {}, adjust: {}, plan: [], checked: {}, rotation: { ...blank().rotation, perWeek: st.rotation.perWeek } });
     persist(); closeSheet();
     if (e.dataset.v === 'all') { ob = 'style'; renderOb(); }
@@ -832,7 +890,7 @@ async function boot() {
   try { const res = await fetch('data/ingredients.json', { cache: 'no-cache' }); if (res.ok) { data = await res.json(); save(KC, data); } } catch {}
   data ||= load(KC, null);
   if (!data) { app.innerHTML = '<div class="empty"><h2>Could not load</h2><p>Check your connection and try again.</p></div>'; return; }
-  rows = data.ingredients; cat = C.indexCatalogue(rows);
+  base = data.ingredients; rebuildCat();
   st.prices = C.migratePrices(st.prices, cat); persist();
   if (!st.onboarded) { ob = 'style'; renderOb(); }
   render();

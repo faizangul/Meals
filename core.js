@@ -510,3 +510,23 @@ export function swapOptions(weeks, w, without, recipes, history, cat, diet) {
     return { recipe, shared: common, rank: common.length * 2 + stars };
   }).sort((a, b) => b.rank - a.rank || a.recipe.name.localeCompare(b.recipe.name));
 }
+
+// ---------- Your own ingredients, for things the built-in list doesn't have
+export const AISLES = Object.keys(SHELF_DAYS);
+const escapeRx = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+// Macros are per 100 g and optional (blank counts as 0). A piece weight lets it be priced and stocked by count.
+export function makeIngredient(input, id) {
+  const name = String(input.name || '').trim().replace(/\s+/g, ' ');
+  if (!name) throw new Error('Give it a name');
+  const num = (v) => { const n = parseFloat(v); return Number.isFinite(n) && n >= 0 ? n : 0; };
+  const each = num(input.each) || null;
+  return {
+    id: id || `own-${Date.now().toString(36)}`, own: true, name,
+    aisle: AISLES.includes(input.aisle) ? input.aisle : 'Pantry',
+    kcal: num(input.kcal), p: num(input.p), c: num(input.c), f: num(input.f),
+    rx: escapeRx(name.toLowerCase()), each, tsp: null, serving: null, staple: false,
+    pack: each || 100, packLabel: each ? '1 piece' : '100 g',
+  };
+}
+// Yours come first, so a recipe line like "tofu" finds your tofu.
+export const withOwn = (own, base) => [...(own || []), ...base];

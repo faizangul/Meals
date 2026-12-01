@@ -126,3 +126,31 @@ test('swap options skip meals already in the rotation and rank shared ingredient
   assert.deepEqual(opts.map((o) => o.recipe.id), ['c', 'd']);
   assert.deepEqual(opts[0].shared, ['Chicken breast']);
 });
+
+test('your own ingredient is cleaned up and gets sensible defaults', () => {
+  const tofu = C.makeIngredient({ name: '  Firm   tofu ', aisle: 'Dairy & eggs', kcal: '144', p: '15', c: '', f: 'x' }, 'own-1');
+  assert.equal(tofu.name, 'Firm tofu');
+  assert.deepEqual([tofu.kcal, tofu.p, tofu.c, tofu.f], [144, 15, 0, 0]);
+  assert.equal(tofu.pack, 100);
+  assert.equal(C.makeIngredient({ name: 'Bao bun', each: '35' }).pack, 35);
+  assert.equal(C.makeIngredient({ name: 'Thing', aisle: 'Nope' }).aisle, 'Pantry');
+  assert.throws(() => C.makeIngredient({ name: ' ' }), /name/);
+});
+
+test('a typed recipe line finds your own ingredient first, even with brackets in the name', () => {
+  const own = C.makeIngredient({ name: 'Gochujang (paste)', kcal: 200 }, 'own-g');
+  const rows = C.withOwn([own], ingredients);
+  assert.equal(C.parseIngredientLine('2 tbsp gochujang (paste)', rows).ing, 'own-g');
+  const egg = C.makeIngredient({ name: 'Duck egg', each: 70 }, 'own-e');
+  assert.equal(C.gramsOf(6, 'pcs', egg), 420);
+});
+
+test('your own ingredient is priced, stocked and costed like any other', () => {
+  const tofu = C.makeIngredient({ name: 'Tofu', aisle: 'Dairy & eggs' }, 'own-t');
+  const c2 = C.indexCatalogue(C.withOwn([tofu], ingredients));
+  const r = meal('t', [['own-t', 300]]);
+  const prices = { 'own-t': { price: 4, amount: 450, unit: 'g' } };
+  const l = C.shoppingList([{ recipe: r, adj: {} }], c2, prices);
+  assert.equal(l.buy[0].cost, 4);
+  assert.equal(C.defaultUseBy(tofu, TODAY), '2026-12-08');
+});
