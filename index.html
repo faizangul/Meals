@@ -17,9 +17,11 @@
 :root{--bg:#f4f4f1;--card:#fff;--ink:#141614;--mute:#6c716c;--faint:#9aa09a;--line:rgba(20,22,20,.1);--accent:#1c7a52;--accent-ink:#fff;--soft:rgba(20,22,20,.055);--hot:#bd4322;--mark:#ffe9a3;--bar:rgba(255,255,255,.82);--drawer:cubic-bezier(.32,.72,0,1)}
 @media (prefers-color-scheme:dark){:root{--bg:#0f100f;--card:#1b1d1b;--ink:#f2f3f0;--mute:#9a9f99;--faint:#6f746e;--line:rgba(255,255,255,.1);--accent:#52c793;--accent-ink:#06130c;--soft:rgba(255,255,255,.08);--hot:#f29673;--mark:#5a4a14;--bar:rgba(27,29,27,.82)}}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-html{-webkit-text-size-adjust:100%;background:var(--bg)}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 -apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,sans-serif;-webkit-font-smoothing:antialiased;overscroll-behavior-y:none;padding-bottom:calc(84px + env(safe-area-inset-bottom))}
-body.detail{padding-bottom:calc(92px + env(safe-area-inset-bottom))}
+/* Only #scroll moves. The bar sits below it, because iOS can leave a fixed bar stranded mid-screen on a scrolling page. */
+html{-webkit-text-size-adjust:100%;background:var(--bg);height:100%;overflow:hidden}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 -apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,sans-serif;-webkit-font-smoothing:antialiased;overscroll-behavior:none;height:100%;height:100dvh;overflow:hidden;display:flex;flex-direction:column}
+#scroll{flex:1;min-height:0;overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+#navslot{flex:none}
 #app{max-width:600px;margin:0 auto;padding:calc(18px + env(safe-area-inset-top)) 16px 20px}
 h1{font-size:30px;line-height:1.12;font-weight:700;letter-spacing:-.022em;margin:4px 0 14px}
 h2{font-size:21px;line-height:1.22;font-weight:680;letter-spacing:-.015em;margin:0}
@@ -87,7 +89,7 @@ ol.steps li:last-child{border-bottom:0}
 ol.steps .n{flex:none;width:20px;font-size:14px;font-weight:680;color:var(--accent);font-variant-numeric:tabular-nums}
 mark{background:var(--mark);color:inherit;border-radius:4px;padding:0 3px}
 .note{background:var(--soft);border-radius:12px;padding:11px 13px;font-size:14px;margin-top:8px}
-.bottom{position:fixed;left:0;right:0;bottom:0;background:var(--bar);-webkit-backdrop-filter:saturate(180%) blur(18px);backdrop-filter:saturate(180%) blur(18px);border-top:1px solid var(--line);padding:5px 8px calc(5px + env(safe-area-inset-bottom));z-index:20}
+.bottom{background:var(--bar);border-top:1px solid var(--line);padding:5px 8px calc(5px + env(safe-area-inset-bottom));z-index:20}
 nav.bottom{display:flex;justify-content:center}
 nav.bottom a{flex:1;max-width:120px;text-align:center;color:var(--faint);font-size:11px;font-weight:550;padding:4px 0;display:flex;flex-direction:column;align-items:center;gap:2px;min-height:48px;position:relative}
 nav.bottom a.on{color:var(--accent)}
@@ -97,7 +99,7 @@ nav.bottom svg{width:24px;height:24px;stroke:currentColor;fill:none;stroke-width
 .back{display:inline-flex;align-items:center;min-height:36px;color:var(--accent);font-weight:550;margin-left:-2px}
 #veil{position:fixed;inset:0;background:rgba(0,0,0,.42);z-index:40;opacity:0;pointer-events:none;transition:opacity 240ms ease}
 #veil.on{opacity:1;pointer-events:auto}
-#sheet{position:fixed;left:0;right:0;bottom:0;z-index:41;max-height:90dvh;overflow:auto;background:var(--bg);border-radius:18px 18px 0 0;padding:20px 16px calc(20px + env(safe-area-inset-bottom));transform:translateY(100%);transition:transform 300ms var(--drawer);max-width:600px;margin:0 auto}
+#sheet{position:fixed;left:0;right:0;bottom:0;z-index:41;max-height:90dvh;overflow:auto;overscroll-behavior:contain;background:var(--bg);border-radius:18px 18px 0 0;padding:20px 16px calc(20px + env(safe-area-inset-bottom));transform:translateY(100%);transition:transform 300ms var(--drawer);max-width:600px;margin:0 auto}
 #sheet.on{transform:none}
 .stars{display:flex;justify-content:center;gap:6px;margin:16px 0 8px}
 .stars button{font-size:40px;line-height:1;width:52px;height:56px;color:var(--soft)}
@@ -137,7 +139,7 @@ nav.bottom svg{width:24px;height:24px;stroke:currentColor;fill:none;stroke-width
 </style>
 </head>
 <body>
-<main id="app"></main>
+<div id="scroll"><main id="app"></main></div>
 <div id="navslot"></div>
 <div id="veil" data-a="close"></div>
 <section id="sheet" role="dialog" aria-modal="true" aria-label="Details"></section>
@@ -146,7 +148,7 @@ nav.bottom svg{width:24px;height:24px;stroke:currentColor;fill:none;stroke-width
 <input type="file" id="file" hidden>
 <script type="module">
 import * as C from './core.js';
-const BUILD = 11;
+const BUILD = 12;
 const KS = 'meals.state.v1', KR = 'meals.recipes.v1', KC = 'meals.catalogue.v1';
 const load = (k, d) => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch { return d; } };
 const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { toast('Could not save on this device'); return false; } };
@@ -170,6 +172,7 @@ const persist = () => save(KS, st);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const $ = (s) => document.querySelector(s);
 const app = $('#app');
+const scroller = $('#scroll');
 const adj = (id) => st.adjust[id] || {};
 const byId = (id) => recipes.find((r) => r.id === id);
 const plural = (w, n) => (n === 1 || w.endsWith('s') ? w : `${w}s`);
@@ -191,18 +194,19 @@ function nav() {
   const soon = cat.size ? C.expiringSoon(st.pantry, cat, today(), 1).length : 0;
   const badge = (k) => (k === 'shop' && st.plan.length ? `<span class="badge">${st.plan.length}</span>` : k === 'pantry' && soon ? `<span class="badge">${soon}</span>` : '');
   $('#navslot').innerHTML = r === 'r' ? '' : `<nav class="bottom">${tabs.map(([k, n]) => `<a href="#${k}" class="${here === k ? 'on' : ''}" ${here === k ? 'aria-current="page"' : ''}><svg viewBox="0 0 24 24" aria-hidden="true">${icons[k]}</svg>${n}${badge(k)}</a>`).join('')}</nav>`;
-  document.body.classList.toggle('detail', r === 'r');
 }
+// iOS pushes the whole page up for the keyboard and doesn't always put it back.
+document.addEventListener('focusout', () => setTimeout(() => { if (!document.activeElement?.matches('input,select,textarea')) window.scrollTo(0, 0); }, 80));
 let lastRoute = '';
 function render() {
   const key = location.hash;
-  const y = key === lastRoute ? scrollY : 0;
+  const y = key === lastRoute ? scroller.scrollTop : 0;
   lastRoute = key;
   nav();
   const [r, id] = route();
   if (r === 'r') renderRecipe(decodeURIComponent(id));
   else ({ today: renderToday, recipes: renderRecipes, plan: renderPlan, pantry: renderPantry, shop: renderShop, prices: renderPrices, ingredients: renderIngredients, you: renderYou }[r] || renderToday)();
-  scrollTo(0, y);
+  scroller.scrollTop = y;
   if (openItem != null && r === 'r') paintItem();
 }
 addEventListener('hashchange', () => { closeSheet(); render(); });
@@ -369,10 +373,10 @@ function renderRecipe(id) {
   ${steps ? '<h3>Method</h3>' : ''}
   ${(r.firstStep || 1) > 1 ? `<div class="note">The cookbook only prints from step ${r.firstStep} for this recipe. It points readers to a video for the earlier steps.</div>` : ''}
   ${steps && (changed || v.servings !== r.servings) ? '<p class="small mute" style="margin:0 2px 6px">Highlighted amounts follow your portions. Other numbers are as printed.</p>' : ''}
-  <ol class="steps">${steps}</ol>
+  ${steps ? `<ol class="steps">${steps}</ol>` : ''}
   ${r.notes?.length ? `<h3>Notes</h3>${r.notes.map((n) => `<p class="small mute" style="margin:6px 2px 0">${esc(n)}</p>`).join('')}` : ''}
-  ${r.own ? `<button class="btn quiet wide" style="margin-top:16px;color:var(--hot)" data-a="del" data-id="${esc(id)}">Delete this recipe</button>` : ''}
-  <div class="bottom"><div class="actions"><button class="btn grow" data-a="plan" data-id="${esc(id)}">${inPlan(id) ? 'In plan ✓' : 'Add to plan'}</button><button class="btn main grow" data-a="rate" data-id="${esc(id)}">I made this</button></div></div>`;
+  ${r.own ? `<button class="btn quiet wide" style="margin-top:16px;color:var(--hot)" data-a="del" data-id="${esc(id)}">Delete this recipe</button>` : ''}`;
+  $('#navslot').innerHTML = `<div class="bottom"><div class="actions"><button class="btn grow" data-a="plan" data-id="${esc(id)}">${inPlan(id) ? 'In plan ✓' : 'Add to plan'}</button><button class="btn main grow" data-a="rate" data-id="${esc(id)}">I made this</button></div></div>`;
 }
 let openItem = null;
 function paintItem() {
@@ -875,7 +879,7 @@ const A = {
   mode: (e) => { st.mode = e.dataset.v; persist(); render(); },
   type: (e) => { st.type = e.dataset.v; persist(); render(); },
   tag: (e) => { list.tag = e.dataset.v; renderRecipes(); },
-  shuffle: () => { st.seed++; persist(); render(); scrollTo({ top: 0, behavior: 'smooth' }); },
+  shuffle: () => { st.seed++; persist(); render(); scroller.scrollTo({ top: 0, behavior: 'smooth' }); },
   plan: (e) => { const id = e.dataset.id; if (inPlan(id)) st.plan = st.plan.filter((p) => p.id !== id); else { st.plan.push({ id, at: Date.now() }); toast('Added to your plan'); } persist(); render(); },
   unplan: (e) => { st.plan = st.plan.filter((p) => p.id !== e.dataset.id); persist(); render(); },
   skip: (e) => { const id = e.dataset.id; (st.history[id] ||= {}).skipUntil = Date.now() + C.SKIP_DAYS * 86400000; persist(); render(); toast("Won't suggest it this week"); },
