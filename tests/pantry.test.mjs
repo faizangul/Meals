@@ -63,22 +63,6 @@ test('a staple below its minimum is added even with no meals planned', () => {
   assert.equal(l.buy[0].short, 800);
 });
 
-test('cooking takes the amount used out of the pantry', () => {
-  const r = meal('a', [['chicken_breast', 400], ['spinach', 100]]);
-  const v = C.viewRecipe(r, {}, cat);
-  const { pantry, used } = C.useFromPantry({ chicken_breast: { g: 1000, useBy: TODAY }, spinach: { g: 100, useBy: TODAY }, rice_dry: { g: 50, min: 500 } }, v);
-  assert.equal(pantry.chicken_breast.g, 600);
-  assert.equal(pantry.spinach, undefined);
-  assert.equal(pantry.rice_dry.g, 50);
-  assert.deepEqual(used.sort(), ['chicken_breast', 'spinach']);
-});
-
-test('a staple used up stays listed at zero so it gets restocked', () => {
-  const r = meal('a', [['rice_dry', 500]]);
-  const { pantry } = C.useFromPantry({ rice_dry: { g: 300, min: 1000 } }, C.viewRecipe(r, {}, cat));
-  assert.equal(pantry.rice_dry.g, 0);
-});
-
 test('suggestions favour meals that use food about to go off', () => {
   const recs = [meal('a', [['beef_lean', 400]]), meal('b', [['spinach', 200], ['chicken_breast', 400]])];
   const plain = C.suggest(recs, {}, cat, {}, {}, { mode: 'casual', type: 'meal', seed: 1, now: 0 });
@@ -170,12 +154,6 @@ test('every-week meals are on the shopping list once, planned or not', () => {
   assert.equal(buy([], {})[0].packs, 1);
   assert.equal(buy([{ recipe: recs[0], adj: {} }], {})[0].packs, 1);
   assert.equal(buy([{ recipe: recs[0], adj: {} }], { chicken_mince: { g: 500 } }).length, 0);
-});
-
-test('taking some off by hand', () => {
-  assert.equal(C.takeFromPantry({ oats: { g: 500 } }, 'oats', 50).oats.g, 450);
-  assert.equal(C.takeFromPantry({ oats: { g: 50 } }, 'oats', 60).oats, undefined);
-  assert.deepEqual(C.takeFromPantry({ oats: { g: 50, min: 10 } }, 'oats', 60).oats, { g: 0, min: 10 });
 });
 
 test('a file with ingredients, prices and stock only fills gaps', () => {

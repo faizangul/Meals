@@ -400,12 +400,17 @@ export function expiringSoon(pantry, cat, today, within = 3) {
   return out.sort((a, b) => a.left - b.left || a.ingredient.name.localeCompare(b.ingredient.name));
 }
 
+// Meals made fresh each time rather than cooked as a batch: single serves, and things like a sachet with milk.
+export const oneAtATime = (r) => r.fresh ?? ((r.servings || 1) <= 1 || r.items.filter((it) => it.q != null && !it.optional).length <= 2);
+// A batch is bought whole; a meal made fresh is bought for the days it's on.
+const weeklyAdj = (r, adj, week) => { const n = oneAtATime(r) ? servesPlanned(week, r.id) : 0; return n ? { ...adj, servings: n } : adj || {}; };
+
 // What one round of the every-week meals uses: { ingredientId -> grams }.
-export function weeklyUse(recipes, adjust, cat) {
+export function weeklyUse(recipes, adjust, cat, week = null) {
   const use = new Map();
   for (const r of recipes) {
     if (!r.weekly) continue;
-    for (const it of viewRecipe(r, adjust[r.id], cat).items) {
+    for (const it of viewRecipe(r, weeklyAdj(r, adjust[r.id], week), cat).items) {
       if (!it.ingredient || it.ingredient.free || it.optional || !(it.totalG > 0)) continue;
       use.set(it.ingredient.id, (use.get(it.ingredient.id) || 0) + it.totalG);
     }
@@ -414,9 +419,9 @@ export function weeklyUse(recipes, adjust, cat) {
 }
 
 // The plan plus every-week meals not already in it, so the next round is always covered but never counted twice.
-export function withWeekly(plan, recipes, adjust) {
+export function withWeekly(plan, recipes, adjust, week = null) {
   const planned = new Set(plan.map((x) => x.recipe.id));
-  return [...plan, ...recipes.filter((r) => r.weekly && !planned.has(r.id)).map((recipe) => ({ recipe, adj: adjust[recipe.id] || {}, weekly: true }))];
+  return [...plan, ...recipes.filter((r) => r.weekly && !planned.has(r.id)).map((recipe) => ({ recipe, adj: weeklyAdj(recipe, adjust[recipe.id], week), weekly: true }))];
 }
 
 // Things below the amount the person wants to keep in, or without enough left for their every-week meals.
@@ -441,31 +446,108 @@ export function recipesUsing(ids, recipes) {
     .sort((a, b) => b.uses.length - a.uses.length || a.recipe.name.localeCompare(b.recipe.name));
 }
 
-// Takes what a cooked recipe used out of the pantry.
-export function useFromPantry(pantry, view) {
+// Sets amounts counted by hand. amounts: { id: g }. The time is kept so a later undo doesn't disturb a count.
+export function countPantry(pantry, amounts, cat, today, now = Date.now()) {
   const next = { ...pantry };
-  const used = [];
-  for (const it of view.items) {
-    const id = it.ingredient?.id;
-    const entry = id && next[id];
-    if (!entry || it.optional || !(it.totalG > 0) || entry.g == null) continue;
-    const g = Math.max(0, entry.g - it.totalG);
-    used.push(id);
-    if (g === 0 && !(entry.min > 0)) delete next[id];
-    else next[id] = { ...entry, g };
+  for (const [id, g] of Object.entries(amounts)) {
+    if (!cat.has(id) || !(g >= 0)) continue;
+    const cur = next[id];
+    const useBy = cur?.useBy && cur.g !== 0 ? cur.useBy : defaultUseBy(cat.get(id), today);
+    next[id] = { ...cur, g, useBy, at: now };
   }
-  return { pantry: next, used };
+  return next;
 }
 
-// Takes an amount off by hand, for things eaten outside a recipe.
-export function takeFromPantry(pantry, id, g) {
-  const entry = pantry[id];
-  if (!entry || entry.g == null || !(g > 0)) return pantry;
+// ---------- Cooking and eating
+// A batch is what was cooked, with the amounts really used: { id, meal, name, day, at, serves, left, per, took, made }.
+// A log entry is something eaten on a day: { id, meal, name, day, at, serves, per, took, made } or, from a batch, { batch }.
+// per is macros per serve (null when the meal has none), took is grams that really came out of the pantry.
+// made = { serves, used: { itemIndex: total grams }, extra: [{ id, g }], fromPantry, macros }
+export function madeView(recipe, adj, made, cat) {
+  const serves = made.serves > 0 ? made.serves : 1;
+  const perServe = { ...(adj?.perServe || {}) };
+  for (const [i, g] of Object.entries(made.used || {})) perServe[i] = g / serves;
+  const view = viewRecipe(recipe, { servings: serves, perServe }, cat);
+  const takes = {};
+  const take = (ing, g) => { if (ing && !ing.free && g > 0) takes[ing.id] = (takes[ing.id] || 0) + g; };
+  for (const it of view.items) if (!it.optional || made.used?.[it.idx] > 0) take(it.ingredient, it.totalG);
+  const per = { ...view.per };
+  for (const x of made.extra || []) {
+    const ing = cat.get(x.id);
+    if (!ing || !(x.g > 0)) continue;
+    take(ing, x.g);
+    for (const k of MACROS) per[k] += (x.g * ing[k]) / 100 / serves;
+  }
+  return { view, takes, serves, per: made.macros ? { ...made.macros } : recipe.noMacros ? null : per };
+}
+
+// Moves the pantry from what an entry took before to what it takes now. Undo is takes = {}.
+// Items counted by hand since the entry was logged are left alone: the count already includes it.
+export function settle(pantry, before, takes, loggedAt = Infinity) {
   const next = { ...pantry };
-  const left = Math.max(0, entry.g - g);
-  if (left < 0.05 && !(entry.min > 0)) delete next[id];
-  else next[id] = { ...entry, g: left };
-  return next;
+  const took = {};
+  for (const id of new Set([...Object.keys(before || {}), ...Object.keys(takes)])) {
+    const was = before?.[id] || 0;
+    const want = takes[id] || 0;
+    const entry = next[id];
+    if (!entry || entry.g == null) continue;
+    if (entry.at > loggedAt) { if (was) took[id] = was; continue; }
+    const there = entry.g + was;
+    const out = Math.min(there, want);
+    next[id] = { ...entry, g: Math.round((there - out) * 100) / 100 };
+    if (out > 0) took[id] = out;
+  }
+  return { pantry: next, took };
+}
+
+// Saves or changes something cooked (kind 'cook') or eaten ('eat'). s = { pantry, batches, log }.
+export function saveMade(s, { kind, edit, id, day, name }, recipe, adj, made, cat, now = Date.now()) {
+  const key = kind === 'cook' ? 'batches' : 'log';
+  const prev = edit ? s[key].find((x) => x.id === edit) : null;
+  const m = madeView(recipe, adj, made, cat);
+  const { pantry, took } = settle(s.pantry, prev?.took, made.fromPantry === false ? {} : m.takes, prev ? prev.at : Infinity);
+  const entry = { id: prev?.id || id, meal: recipe.id || null, name: name || recipe.name, day, at: prev?.at ?? now, serves: m.serves, per: m.per, took, made };
+  if (kind === 'cook') entry.left = prev ? Math.max(0, prev.left + m.serves - prev.serves) : m.serves;
+  const out = { ...s, pantry, [key]: prev ? s[key].map((x) => (x === prev ? entry : x)) : [...s[key], entry] };
+  // Serves already eaten from this batch take on its corrected macros.
+  if (prev && kind === 'cook') out.log = s.log.map((x) => (x.batch === prev.id ? { ...x, per: m.per } : x));
+  return { ...out, entry };
+}
+export function undoMade(s, kind, id) {
+  const key = kind === 'cook' ? 'batches' : 'log';
+  const x = s[key].find((e) => e.id === id);
+  if (!x) return s;
+  return {
+    ...s,
+    pantry: settle(s.pantry, x.took, {}, x.at).pantry,
+    batches: kind === 'cook' ? s.batches.filter((e) => e !== x) : s.batches.map((b) => (b.id === x.batch ? { ...b, left: b.left + x.serves } : b)),
+    log: kind === 'cook' ? s.log : s.log.filter((e) => e !== x),
+  };
+}
+// Cooked serves still there, oldest first.
+export const readyBatches = (batches, meal) => batches.filter((b) => b.left > 0 && (meal == null || b.meal === meal)).sort((a, b) => a.day.localeCompare(b.day) || a.at - b.at);
+export function eatServe(s, batchId, { id, day }, now = Date.now()) {
+  const b = s.batches.find((x) => x.id === batchId);
+  if (!b || !(b.left > 0)) return s;
+  const serves = Math.min(1, b.left);
+  return { ...s, batches: s.batches.map((x) => (x === b ? { ...x, left: x.left - serves } : x)), log: [...s.log, { id, batch: b.id, meal: b.meal, name: b.name, day, at: now, serves, per: b.per, took: {} }] };
+}
+// What was really eaten on a day.
+export function dayEaten(log, day) {
+  const sum = { kcal: 0, p: 0, c: 0, f: 0, missing: [], count: 0 };
+  for (const x of log) {
+    if (x.day !== day) continue;
+    sum.count++;
+    if (!x.per) { if (!sum.missing.includes(x.name)) sum.missing.push(x.name); continue; }
+    for (const k of MACROS) sum[k] += x.per[k] * x.serves;
+  }
+  return sum;
+}
+// Pairs the day's planned meals with what was logged; anything left over was extra.
+export function dayRows(ids, log, day) {
+  const left = log.filter((x) => x.day === day);
+  const planned = (ids || []).map((id) => { const i = left.findIndex((x) => x.meal === id); return { id, entry: i < 0 ? null : left.splice(i, 1)[0] }; });
+  return { planned, extra: left };
 }
 
 // ---------- Rotation: three weeks of different meals, so nothing comes round too often
