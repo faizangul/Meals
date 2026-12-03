@@ -146,7 +146,7 @@ nav.bottom svg{width:24px;height:24px;stroke:currentColor;fill:none;stroke-width
 <input type="file" id="file" hidden>
 <script type="module">
 import * as C from './core.js';
-const BUILD = 9;
+const BUILD = 10;
 const KS = 'meals.state.v1', KR = 'meals.recipes.v1', KC = 'meals.catalogue.v1';
 const load = (k, d) => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch { return d; } };
 const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { toast('Could not save on this device'); return false; } };
@@ -181,7 +181,7 @@ const icons = { today: '<path d="M4 12a8 8 0 0 1 16 0H4zM3 15h18M7 19h10"/>', re
 let toastT;
 function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), 2400); }
 function sheet(html) { $('#sheet').innerHTML = html; $('#sheet').classList.add('on'); $('#veil').classList.add('on'); }
-function closeSheet() { openItem = null; $('#sheet').classList.remove('on'); $('#veil').classList.remove('on'); }
+function closeSheet() { openItem = null; $('#sheet').classList.remove('on'); $('#veil').classList.remove('on'); if (updateDue) setTimeout(() => { if (!$('#sheet').classList.contains('on')) location.reload(); }, 1500); }
 
 const route = () => (location.hash.slice(1) || 'today').split('/');
 function nav() {
@@ -688,7 +688,8 @@ function renderYou() {
   <div class="card"><p class="small mute">Everything stays on this device. Save a backup before changing phones.</p><div class="row wrap" style="margin-top:10px"><button class="btn" data-a="backup">Save backup</button><button class="btn" data-a="restore">Restore</button></div></div>
   <h3>Start from scratch</h3>
   <div class="card"><p class="small mute">Erase your recipes and anything tied to them, then add new ones. Targets, prices and pantry stay.</p><button class="btn wide danger" style="margin-top:10px" data-a="wipe" ${recipes.length ? '' : 'disabled'}>Erase all recipes</button></div>
-  <button class="btn quiet wide" style="margin-top:14px" data-a="again">Run setup again</button>`;
+  <button class="btn quiet wide" style="margin-top:14px" data-a="again">Run setup again</button>
+  <p class="small mute" style="text-align:center;margin-top:10px">Version ${BUILD} · <button class="link" data-a="update">Check for updates</button></p>`;
 }
 function wipeSheet(all) {
   sheet(all ? `<h2>Erase everything?</h2><p class="mute" style="margin-top:6px">Recipes, ratings, plan, rotation, pantry, your prices, your own ingredients and your targets all go. Meals starts like new.</p>
@@ -843,6 +844,7 @@ const A = {
     st.pantry = C.takeFromPantry(st.pantry, id, toG(v, ing.each ? 'pcs' : 'g', ing));
     persist(); closeSheet(); render(); toast(`${ing.name}: ${st.pantry[id]?.g > 0 ? `${amountOf(ing, st.pantry[id].g)} left` : 'none left'}`);
   },
+  update: checkUpdate,
   mine: mineSheet,
   minego: loadMine,
   stockgo: () => {
@@ -970,10 +972,24 @@ async function boot() {
   render();
 }
 boot();
+// Updates: look whenever the app is opened or brought back, and switch over by itself.
+let swReg = null, updateDue = false;
 if ('serviceWorker' in navigator && location.protocol === 'https:') {
-  navigator.serviceWorker.register('sw.js').catch(() => {});
-  let had = !!navigator.serviceWorker.controller;
-  navigator.serviceWorker.addEventListener('controllerchange', () => { if (had) toast('Update ready. Reopen the app to use it.'); had = true; });
+  const had = !!navigator.serviceWorker.controller;
+  navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then((r) => { swReg = r; }).catch(() => {});
+  const busy = () => $('#sheet').classList.contains('on') || !$('#ob').hidden;
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (!had) return;
+    if (busy()) { updateDue = true; toast('Update ready. It loads when you finish here.'); } else location.reload();
+  });
+  document.addEventListener('visibilitychange', () => {
+    if (updateDue && !busy()) location.reload();
+    else if (document.visibilityState === 'visible') swReg?.update().catch(() => {});
+  });
+}
+async function checkUpdate() {
+  if (!swReg) { toast('Close the app and open it again'); return; }
+  try { await swReg.update(); toast(swReg.installing || swReg.waiting ? 'Updating…' : 'You have the latest version'); } catch { toast('Check your connection and try again'); }
 }
 </script>
 </body>
