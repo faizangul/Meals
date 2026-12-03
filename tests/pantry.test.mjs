@@ -213,3 +213,24 @@ test('every-week meals stay out of the three-week rotation', () => {
   const recs = [meal('a', [['beef_lean', 400]], { weekly: true }), meal('b', [['beef_lean', 400]])];
   assert.ok(!C.fillRotation(recs, {}, cat, {}, {}, { mode: 'casual', perWeek: 1, now: 0 }).weeks.flat().includes('a'));
 });
+
+test('day and week macros add up one serve of each meal and flag meals without macros', () => {
+  const recs = [meal('a', [['oats', 100]]), meal('b', [['oats', 100]], { kcal: 300, p: 10 }), meal('x', [], { noMacros: true, kcal: 0 })];
+  const week = [['a', 'b'], ['a', 'x', 'gone'], [], [], [], [], ['a', 'a']];
+  const w = C.weekMacros(week, recs, {}, cat);
+  assert.deepEqual(w.days[0], { kcal: 800, p: 50, c: 100, f: 20, missing: [] });
+  assert.deepEqual([w.days[1].kcal, w.days[1].missing, w.days[6].kcal, w.count], [500, ['x'], 1000, 3]);
+  assert.equal(Math.round(w.avg.kcal), 767);
+  assert.deepEqual(w.avg.missing, ['x']);
+  assert.equal(C.servesPlanned(week, 'a'), 4);
+  assert.equal(C.dayIndex('2026-12-06'), 6);
+});
+
+test('a file can bring a week, but never replaces one already set', () => {
+  const data = { format: 'meals-pack', recipes: [meal('a', [['oats', 10]])], week: [['a', 'nope'], [], [], [], [], [], []], stock: [{ id: 'oats', g: 500, oldMin: 2 }] };
+  const out = C.mergePack({ pantry: { oats: { g: 5, min: 2 } } }, data, ingredients);
+  assert.deepEqual(out.week[0], ['a']);
+  assert.deepEqual(out.pantry.oats, { g: 5 });
+  const mine = [[], [], [], [], [], [], ['a']];
+  assert.equal(C.mergePack({ week: mine, pantry: { oats: { g: 5, min: 3 } } }, data, ingredients).week, mine);
+});

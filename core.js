@@ -590,12 +590,40 @@ export function mergePack(state, data, base) {
   for (const s of Array.isArray(data.stock) ? data.stock : []) {
     const id = real(s?.id);
     if (!cat.has(id) || !(s.g > 0)) continue;
+    // A meal now covers what this minimum was for; keeping both would buy double.
+    if (s.oldMin && pantry[id]?.min === s.oldMin) { const { min, ...rest } = pantry[id]; pantry[id] = rest; }
     if (!pantry[id] && s.min > 0) pantry[id] = { g: 0, min: s.min };
     if (!pantry[id] || pantry[id].g === 0) ask.push({ id, g: s.g });
   }
   const recipes = readPack(data).map((r) => ({ ...r, items: r.items.map((it) => (alias.has(it.ing) ? { ...it, ing: real(it.ing) } : it)) }));
-  return { custom, prices, pantry, ask, recipes };
+  const ids = new Set(recipes.map((r) => r.id));
+  const week = state.week || (Array.isArray(data.week) && data.week.length === 7 ? data.week.map((d) => d.filter((id) => ids.has(id))) : null);
+  return { custom, prices, pantry, ask, recipes, week };
 }
+
+// ---------- The week: seven lists of recipe ids, Monday first, one serve each
+export const dayIndex = (today) => daysBetween(weekStart(today), today);
+// Meals without macros are named rather than quietly counted as zero.
+export function dayMacros(ids, recipes, adjust, cat) {
+  const sum = { kcal: 0, p: 0, c: 0, f: 0, missing: [] };
+  for (const id of ids || []) {
+    const r = recipes.find((x) => x.id === id);
+    if (!r) continue;
+    if (r.noMacros) { if (!sum.missing.includes(r.name)) sum.missing.push(r.name); continue; }
+    const { per } = viewRecipe(r, adjust[id], cat);
+    for (const k of MACROS) sum[k] += per[k];
+  }
+  return sum;
+}
+// Average over the days that have meals on them.
+export function weekMacros(week, recipes, adjust, cat) {
+  const days = (week || []).map((ids) => dayMacros(ids, recipes, adjust, cat));
+  const used = days.filter((d, i) => week[i].some((id) => recipes.some((r) => r.id === id)));
+  const avg = { missing: [...new Set(days.flatMap((d) => d.missing))] };
+  for (const k of MACROS) avg[k] = used.length ? used.reduce((n, d) => n + d[k], 0) / used.length : 0;
+  return { days, avg, count: used.length };
+}
+export const servesPlanned = (week, id) => (week || []).flat().filter((x) => x === id).length;
 
 // The owner's own meals ship inside the (public) app, encrypted. Only their code opens them.
 const b64 = (buf) => btoa(Array.from(new Uint8Array(buf), (x) => String.fromCharCode(x)).join(''));

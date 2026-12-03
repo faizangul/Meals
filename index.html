@@ -146,11 +146,11 @@ nav.bottom svg{width:24px;height:24px;stroke:currentColor;fill:none;stroke-width
 <input type="file" id="file" hidden>
 <script type="module">
 import * as C from './core.js';
-const BUILD = 10;
+const BUILD = 11;
 const KS = 'meals.state.v1', KR = 'meals.recipes.v1', KC = 'meals.catalogue.v1';
 const load = (k, d) => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch { return d; } };
 const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { toast('Could not save on this device'); return false; } };
-const blank = () => ({ onboarded: false, mode: 'casual', target: { kcal: 2000, p: 150, c: 200, f: 60, meals: 3 }, diet: [], store: 'mix', history: {}, adjust: {}, plan: [], checked: {}, have: [], prices: {}, type: 'meal', seed: 0, pantry: {}, rotation: { start: null, weeks: [[], [], []], perWeek: 4 }, custom: [] });
+const blank = () => ({ onboarded: false, mode: 'casual', target: { kcal: 2000, p: 150, c: 200, f: 60, meals: 3 }, diet: [], store: 'mix', history: {}, adjust: {}, plan: [], checked: {}, have: [], prices: {}, type: 'meal', seed: 0, pantry: {}, rotation: { start: null, weeks: [[], [], []], perWeek: 4 }, custom: [], week: null, suggest: false, code: '' });
 const st = Object.assign(blank(), load(KS, {}));
 // Older versions kept a plain "have it" list; those become pantry items with an unknown amount.
 function migrate() {
@@ -223,7 +223,27 @@ const costBit = (v) => (C.costPerServe(v) ? ` · ${C.costPerServe(v)}` : '');
 
 // ---------- Today
 const pendingRatings = () => { const cut = Date.now() - 20 * 3600000; return st.plan.filter((p) => p.at < cut && byId(p.id)).slice(0, 2); };
+const WEEKDAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+// Only compare with targets the person has actually set.
+const dayTarget = () => (st.mode === 'macro' || ['kcal', 'p', 'c', 'f'].some((k) => st.target[k] !== blank().target[k]) ? st.target : null);
+const weekOf = () => C.weekMacros(st.week || [[], [], [], [], [], [], []], recipes, st.adjust, cat);
+const notCounted = (names) => (names.length ? `<p class="small hot" style="margin:8px 2px 0">Not counted yet: ${esc(C.listWords(names))}. Open it and add the macros from the pack.</p>` : '');
+const mealRow = (id) => { const r = byId(id); const v = C.viewRecipe(r, adj(id), cat, st.prices); return `<a class="line" href="#r/${encodeURIComponent(id)}" style="color:inherit"><div class="grow"><b>${esc(r.name)}</b><div class="small mute num">${r.noMacros ? '<span class="hot">Add macros</span>' : `${Math.round(v.per.kcal)} kcal · ${Math.round(v.per.p)}g protein · ${Math.round(v.per.c)}g carbs · ${Math.round(v.per.f)}g fat`}</div></div><span class="chev" aria-hidden="true">›</span></a>`; };
+function renderDay() {
+  const i = C.dayIndex(today());
+  const soon = C.expiringSoon(st.pantry, cat, today(), 3);
+  const ids = (st.week?.[i] || []).filter(byId);
+  const w = weekOf();
+  const t = dayTarget();
+  app.innerHTML = `<h1>${WEEKDAYS[i]}</h1>
+  ${!st.week ? mineCard() : ids.length ? `${macroTiles(w.days[i], t)}${notCounted(w.days[i].missing)}
+  <h3>Today's meals</h3><div class="list">${ids.map(mealRow).join('')}</div>` : '<p class="mute">No meals on today.</p>'}
+  ${w.count ? `<h3>Average day this week</h3>${macroTiles(w.avg, t)}<p class="small mute" style="margin:8px 2px 0"><a href="#plan">See or change the week</a>${t ? '' : ' · <a href="#you">Set your targets</a>'}</p>` : st.week ? '<a class="btn wide" style="margin-top:14px" href="#plan">Fill in your week</a>' : ''}
+  ${soon.length ? `<a class="card soon" href="#pantry"><p class="kicker" style="color:var(--hot)">Use soon</p><p>${soon.slice(0, 4).map((x) => `${esc(x.ingredient.name)} <span class="small mute">${esc(leftText(x.left))}</span>`).join('<br>')}${soon.length > 4 ? `<br><span class="small mute">and ${soon.length - 4} more</span>` : ''}</p></a>` : ''}
+  ${lowCard()}`;
+}
 function renderToday() {
+  if (!st.suggest) { renderDay(); return; }
   if (!recipes.length) { app.innerHTML = `<h1>What to make</h1>${needRecipes()}`; return; }
   const soon = C.expiringSoon(st.pantry, cat, today(), 3);
   const useSoon = soon.filter((x) => x.left >= 0).map((x) => x.id);
@@ -331,7 +351,8 @@ function renderRecipe(id) {
   app.innerHTML = `<button class="back" data-a="back">‹ Back</button>
   <h1 style="margin-bottom:2px">${esc(r.name)}</h1>
   <div class="meta">${r.mins ? `<span>${r.mins} min</span>` : ''}${starsOf(id) ? `<span>${starsOf(id)}★</span>` : ''}${r.page ? `<span>Book p.${r.page}</span>` : ''}</div>
-  ${macroTiles(v.per, t)}
+  ${r.noMacros ? `<button class="btn main wide" data-a="macros" data-id="${esc(id)}">Add macros from the pack</button>` : macroTiles(v.per, t)}
+  ${r.own && !r.noMacros ? `<button class="link" data-a="macros" data-id="${esc(id)}">Change macros</button>` : ''}
   <p class="small mute" style="margin-top:7px">Per ${esc(word)}${changed ? ` · <span class="tag-hot">${d > 0 ? '+' : ''}${d} kcal from the recipe</span>` : ''}</p>
   ${r.servingsGuessed ? `<p class="small mute" style="margin-top:6px">The book doesn't say how many this makes. ${r.servings} is worked out from the ingredients.</p>` : ''}
   ${t || changed ? `<div class="row" style="margin-top:12px">${t ? '<button class="btn main grow" data-a="fit">Fit to my macros</button>' : ''}${changed ? '<button class="btn grow" data-a="reset">Reset portions</button>' : ''}</div>` : ''}
@@ -405,6 +426,23 @@ function rateSheet(id, stars = 0) {
   <button class="btn quiet wide" data-a="close">Cancel</button>`);
 }
 
+function madeSheet(id) {
+  const v = C.viewRecipe(byId(id), adj(id), cat, st.prices);
+  const uses = v.items.filter((it) => it.ingredient && !it.optional && it.totalG > 0 && st.pantry[it.ingredient.id]?.g != null);
+  sheet(`<h2>Made ${esc(byId(id).name)}?</h2><p class="small mute" style="margin-top:3px">${uses.length ? `Takes the whole batch of ${C.fmtQty(v.servings)} out of your pantry:` : 'None of its ingredients are in your pantry, so nothing comes out.'}</p>
+  ${uses.length ? `<div class="list" style="margin-top:12px">${uses.map((it) => `<div class="line"><div class="grow">${esc(it.ingredient.name)}</div><span class="small mute num">${esc(amountOf(it.ingredient, it.totalG))}</span></div>`).join('')}</div>` : ''}
+  <button class="btn main wide" style="margin-top:16px" data-a="madego" data-id="${esc(id)}">Yes, I made it</button><button class="btn quiet wide" data-a="close">Cancel</button>`);
+}
+function cooked(id, stars) {
+  const h = (st.history[id] ||= {}); (h.log ||= []).push({ at: Date.now(), stars }); delete h.skipUntil;
+  st.plan = st.plan.filter((p) => p.id !== id);
+  const r = byId(id);
+  const used = r ? C.useFromPantry(st.pantry, C.viewRecipe(r, adj(id), cat, st.prices)) : { used: [] };
+  if (used.used.length) st.pantry = used.pantry;
+  persist(); closeSheet(); render();
+  toast([stars ? `Saved. Coming back ${C.repeatLabel(stars)}` : 'Saved', used.used.length ? 'Pantry updated' : ''].filter(Boolean).join('. '));
+}
+
 // ---------- Pantry
 const leftText = (n) => (n == null ? '' : n < 0 ? `past its date by ${-n} day${n === -1 ? '' : 's'}` : n === 0 ? 'use today' : n === 1 ? 'use by tomorrow' : n <= 7 ? `${n} days left` : '');
 const shortDate = (key) => { const [y, m, d] = key.split('-').map(Number); return new Date(y, m - 1, d).toLocaleDateString('en-AU', { weekday: 'short', day: 'numeric', month: 'short' }); };
@@ -435,7 +473,7 @@ function renderPantry() {
   for (const id of ids.filter((i) => !soonIds.has(i)).sort((a, b) => (st.pantry[a].useBy || '9').localeCompare(st.pantry[b].useBy || '9'))) (groups[cat.get(id).aisle] ||= []).push(id);
   app.innerHTML = `${head}<p class="small mute">Use-by dates start as estimates for each aisle. Change them to what's on the pack.</p>
   ${soon.length ? `<h3 class="hot">Use soon</h3><div class="list">${soon.map((x) => pantryRow(x.id, x.entry)).join('')}</div>
-  ${using.length ? `<p class="small mute" style="margin:10px 2px 4px">Meals that use them</p><div class="list">${using.map((u) => `<a class="line" href="#r/${encodeURIComponent(u.recipe.id)}"><div class="grow"><b>${esc(u.recipe.name)}</b><div class="small mute">Uses ${esc(C.listWords(u.uses.map((i) => cat.get(i).name.toLowerCase())))}</div></div><span class="chev" aria-hidden="true">›</span></a>`).join('')}</div>` : ''}` : ''}
+  ${st.suggest && using.length ? `<p class="small mute" style="margin:10px 2px 4px">Meals that use them</p><div class="list">${using.map((u) => `<a class="line" href="#r/${encodeURIComponent(u.recipe.id)}"><div class="grow"><b>${esc(u.recipe.name)}</b><div class="small mute">Uses ${esc(C.listWords(u.uses.map((i) => cat.get(i).name.toLowerCase())))}</div></div><span class="chev" aria-hidden="true">›</span></a>`).join('')}</div>` : ''}` : ''}
   ${low.length ? `<h3>Running low</h3><p class="small mute" style="margin:-2px 2px 0">Already on your <a href="#shop">shopping list</a>.</p><div class="list">${low.map((x) => `<button class="line" data-a="pedit" data-v="${esc(x.id)}"><div class="grow"><b>${esc(x.ingredient.name)}</b><div class="small mute">${esc(lowText(x))}</div></div><span class="chev" aria-hidden="true">›</span></button>`).join('')}</div>` : ''}
   ${Object.entries(groups).map(([a, list]) => `<h3>${esc(a)}</h3><div class="list">${list.map((id) => pantryRow(id, st.pantry[id])).join('')}</div>`).join('')}`;
 }
@@ -531,16 +569,45 @@ function saveIng() {
 // ---------- Plan: three-week rotation
 const dayMonth = (key) => { const [y, m, d] = key.split('-').map(Number); return new Date(y, m - 1, d).toLocaleDateString('en-AU', { day: 'numeric', month: 'short' }); };
 const weekDates = (i) => { const a = C.addDays(C.weekStart(today()), i * 7); return `${dayMonth(a)} – ${dayMonth(C.addDays(a, 6))}`; };
+const mineCard = () => `<div class="card" style="margin-bottom:18px"><b>Your week</b><p class="small mute" style="margin-top:3px">Load the meals set up for you, day by day, to see your macros.</p><button class="btn main wide" style="margin-top:10px" data-a="mine">Load my weekly meals</button></div>`;
+// Each day's meals and what they add up to.
+function weekDays() {
+  if (!recipes.some((r) => r.weekly)) return '';
+  const w = weekOf(), now = C.dayIndex(today());
+  return `${st.week ? '' : mineCard()}${w.count ? `<h3 style="margin-top:0">Average day</h3>${macroTiles(w.avg, dayTarget())}${notCounted(w.avg.missing)}` : ''}
+  <h3>Your week</h3><div class="list">${WEEKDAYS.map((name, i) => { const ids = (st.week?.[i] || []).filter(byId), d = w.days[i]; return `<button class="line" data-a="day" data-v="${i}"><div class="grow"><b>${name}</b>${i === now ? '<span class="now">Today</span>' : ''}<div class="small mute">${esc(ids.map((id) => byId(id).name).join(', ')) || 'No meals yet'}</div>${ids.length ? `<div class="small num">${Math.round(d.kcal)} kcal · ${Math.round(d.p)}g protein · ${Math.round(d.c)}g carbs · ${Math.round(d.f)}g fat${d.missing.length ? ' <span class="hot">+ not counted</span>' : ''}</div>` : ''}</div><span class="chev" aria-hidden="true">›</span></button>`; }).join('')}</div>
+  <p class="small mute" style="margin:6px 2px 24px">One serve of each. Tap a day to change it.</p>`;
+}
+function daySheet(i) {
+  const ids = (st.week?.[i] || []).filter(byId);
+  const d = C.dayMacros(ids, recipes, st.adjust, cat);
+  sheet(`<h2>${WEEKDAYS[i]}</h2><div style="margin-top:12px">${macroTiles(d, dayTarget())}</div>${notCounted(d.missing)}
+  <div class="list" style="margin-top:14px">${ids.map((id, n) => `<div class="line"><div class="grow"><b>${esc(byId(id).name)}</b></div><button class="link" data-a="dayoff" data-v="${i}" data-n="${n}" aria-label="Remove ${esc(byId(id).name)}">Remove</button></div>`).join('') || '<p class="also">No meals yet.</p>'}</div>
+  <h3>Add a serve</h3><div class="list">${recipes.filter((r) => r.weekly).map((r) => `<button class="pickrow" data-a="dayadd" data-v="${i}" data-id="${esc(r.id)}"><b>+ ${esc(r.name)}</b></button>`).join('')}</div>
+  <p class="small mute" style="margin:6px 2px 0">For another meal, open its recipe and tap “I make this every week”.</p>
+  <button class="btn main wide" style="margin-top:16px" data-a="close">Done</button>`);
+}
+function setDay(i, ids) {
+  st.week = (st.week || [[], [], [], [], [], [], []]).map((d, n) => (n === i ? ids : d));
+  persist(); render(); daySheet(i);
+}
+function macroSheet(id) {
+  const r = byId(id), v = (k) => (r.noMacros ? '' : C.fmtQty(r[k]));
+  sheet(`<h2>Macros for ${esc(r.name)}</h2><p class="small mute" style="margin-top:3px">For one ${esc(perWord(r))}, from the pack or your own numbers.</p>
+  <div class="grid2">${[['kcal', 'Calories'], ['p', 'Protein (g)'], ['c', 'Carbs (g)'], ['f', 'Fat (g)']].map(([k, n]) => `<label class="field"><span>${n}</span><input id="mm-${k}" inputmode="decimal" value="${v(k)}"></label>`).join('')}</div>
+  <p class="small mute" style="margin-top:8px">The pack may show kJ. Divide by 4.184 for calories.</p>
+  <button class="btn main wide" style="margin-top:16px" data-a="macrosave" data-id="${esc(id)}">Save</button><button class="btn quiet wide" data-a="close">Cancel</button>`);
+}
 // Meals made every week, whatever the rotation is doing.
 function weeklyPlan() {
   const ms = recipes.filter((r) => r.weekly);
-  if (!ms.length) return `<div class="card" style="margin-bottom:18px"><b>Your weekly meals</b><p class="small mute" style="margin-top:3px">Load the meals, prices and pantry items set up for you.</p><button class="btn main wide" style="margin-top:10px" data-a="mine">Load my weekly meals</button></div>`;
-  return `<h3 style="margin-top:0">Every week</h3><div class="list">${ms.map((r) => { const v = C.viewRecipe(r, adj(r.id), cat, st.prices); return `<a class="line" href="#r/${encodeURIComponent(r.id)}" style="color:inherit"><div class="grow"><b>${esc(r.name)}</b><div class="small mute num">${C.fmtQty(v.servings)} ${esc(plural(perWord(r), v.servings))} · ${Math.round(v.per.kcal)} kcal · ${Math.round(v.per.p)}g protein${costBit(v)}${madeThisWeek(r.id) ? ' · <span style="color:var(--accent)">made ✓</span>' : ''}</div></div><span class="chev" aria-hidden="true">›</span></a>`; }).join('')}</div>
+  if (!ms.length) return mineCard();
+  return `<h3 style="margin-top:0">Every week</h3><div class="list">${ms.map((r) => { const v = C.viewRecipe(r, adj(r.id), cat, st.prices); return `<a class="line" href="#r/${encodeURIComponent(r.id)}" style="color:inherit"><div class="grow"><b>${esc(r.name)}</b><div class="small mute num">${C.fmtQty(v.servings)} ${esc(plural(perWord(r), v.servings))} · ${r.noMacros ? 'no macros yet' : `${Math.round(v.per.kcal)} kcal · ${Math.round(v.per.p)}g protein`}${costBit(v)}${madeThisWeek(r.id) ? ' · <span style="color:var(--accent)">made ✓</span>' : ''}</div>${st.week && C.servesPlanned(st.week, r.id) !== v.servings ? `<div class="small hot">Makes ${C.fmtQty(v.servings)}, but ${C.servesPlanned(st.week, r.id)} in your week</div>` : ''}</div><span class="chev" aria-hidden="true">›</span></a>`; }).join('')}</div>
   <p class="small mute" style="margin:6px 2px 24px">Open one and tap “I made this” to take it out of your pantry.</p>`;
 }
 function mineSheet() {
   sheet(`<h2>Load my weekly meals</h2><p class="small mute" style="margin-top:3px">Type your code. You only need it once on this phone. Prices and amounts you've already entered stay as they are.</p>
-  <label class="field"><span>Code</span><input id="mine-code" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false"></label>
+  <label class="field"><span>Code</span><input id="mine-code" value="${esc(st.code)}" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false"></label>
   <button class="btn main wide" style="margin-top:16px" data-a="minego">Load</button><button class="btn quiet wide" data-a="close">Cancel</button>`);
 }
 async function loadMine(btn) {
@@ -552,6 +619,7 @@ async function loadMine(btn) {
     if (!res?.ok) throw new Error('Check your connection and try again');
     const ask = applyPack(await C.unlockPack(await res.json(), code));
     if (!ask) return;
+    st.code = code.trim(); persist();
     closeSheet(); location.hash = '#plan'; render();
     // The hash change closes any open sheet, so ask once it has settled.
     if (ask.length) setTimeout(() => stockSheet(ask), 60);
@@ -559,11 +627,11 @@ async function loadMine(btn) {
 }
 function renderPlan() {
   if (!recipes.length) { app.innerHTML = `<h1>Plan</h1>${weeklyPlan()}${needRecipes()}`; return; }
-  if (recipes.every((r) => r.weekly)) { app.innerHTML = `<h1>Plan</h1>${weeklyPlan()}`; return; }
+  if (!st.suggest || recipes.every((r) => r.weekly)) { app.innerHTML = `<h1>Plan</h1>${weekDays()}${weeklyPlan()}`; return; }
   const ro = st.rotation;
   const perWeek = `<div class="row between card" style="padding:9px 14px"><span>Meals a week</span><div class="step"><button data-a="pw" data-v="-1" aria-label="Fewer">−</button><b class="num" style="width:36px;text-align:center;font-size:18px">${ro.perWeek}</b><button data-a="pw" data-v="1" aria-label="More">+</button></div></div>`;
   if (!ro.start) {
-    app.innerHTML = `<h1>Plan</h1>${weeklyPlan()}<p class="mute">Three weeks of different meals on repeat. Nothing comes back for three weeks, so you don't get sick of it. Meals in the same week share fresh ingredients, so less goes in the bin.</p>
+    app.innerHTML = `<h1>Plan</h1>${weekDays()}${weeklyPlan()}<p class="mute">Three weeks of different meals on repeat. Nothing comes back for three weeks, so you don't get sick of it. Meals in the same week share fresh ingredients, so less goes in the bin.</p>
     <h3>How many different meals each week</h3>${perWeek}<p class="small mute" style="margin:6px 2px 0">Batch cook these. 3 or 4 meals in different flavours is usually plenty.</p>
     <button class="btn main wide" style="margin-top:18px" data-a="buildrot">Build my 3 weeks</button>`;
     return;
@@ -582,7 +650,7 @@ function renderPlan() {
     ${shared.length ? `<p class="small mute" style="margin:6px 2px 0">Shares ${esc(C.listWords(shared.map((x) => x.ingredient.name.toLowerCase())))}, so less goes to waste.</p>` : ''}
     ${i < 2 && ids.length ? `<button class="btn ${i === 0 ? 'main' : ''} wide" style="margin-top:8px" data-a="loadweek" data-v="${w}" ${allIn ? 'disabled' : ''}>${allIn ? 'All in your plan' : i === 0 ? 'Add this week to plan' : 'Shop ahead for next week'}</button>` : ''}`;
   };
-  app.innerHTML = `<h1>Plan</h1>${weeklyPlan()}<p class="small mute">Your weeks repeat A, B, C. Swap anything you don't fancy.</p>
+  app.innerHTML = `<h1>Plan</h1>${weekDays()}${weeklyPlan()}<p class="small mute">Your weeks repeat A, B, C. Swap anything you don't fancy.</p>
   ${short ? `<div class="note">You have fewer meals than slots, so some repeat across weeks. Add recipes for more variety.</div>` : ''}
   ${order.map(card).join('')}
   <h3>Change the rotation</h3>${perWeek}
@@ -673,8 +741,9 @@ function renderYou() {
   const t = st.target;
   const n = (k, label) => `<label class="field"><span>${label}</span><input inputmode="numeric" data-t="${k}" value="${t[k]}"></label>`;
   app.innerHTML = `<h1>You</h1>
-  <h3>How you plan</h3>${modeSwitch()}
-  ${st.mode === 'macro' ? '' : '<p class="small mute" style="margin-top:6px">Casual ignores macros and goes on what you like, cost and time.</p>'}
+  <h3>Meal suggestions</h3><div class="row between card" style="padding:10px 14px"><span>Suggest what to cook</span><button class="btn" data-a="suggest" aria-pressed="${st.suggest}">${st.suggest ? 'On' : 'Off'}</button></div>
+  ${st.suggest ? `<h3>How you plan</h3>${modeSwitch()}` : ''}
+  ${st.mode === 'macro' || !st.suggest ? '' : '<p class="small mute" style="margin-top:6px">Casual ignores macros and goes on what you like, cost and time.</p>'}
   <h3>Macro targets per day</h3>
   <div class="card"><div class="grid2">${n('kcal', 'Calories')}${n('p', 'Protein (g)')}${n('c', 'Carbs (g)')}${n('f', 'Fat (g)')}${n('meals', 'Meals a day')}</div><button class="btn wide" style="margin-top:12px" data-a="calc">Work these out for me</button></div>
   <h3>Leave these out</h3>
@@ -772,10 +841,10 @@ function applyPack(data) {
   const pack = C.mergePack(st, data, base);
   const incoming = pack.recipes;
   const ids = new Set(incoming.map((r) => r.id));
-  for (const r of incoming) { const old = byId(r.id); if (old && 'weekly' in old) r.weekly = old.weekly; }
+  for (const r of incoming) { const old = byId(r.id); if (old && 'weekly' in old) r.weekly = old.weekly; if (old?.ownMacros) { for (const k of ['kcal', 'p', 'c', 'f']) r[k] = old[k]; r.ownMacros = true; delete r.noMacros; } }
   recipes = [...recipes.filter((r) => !ids.has(r.id)), ...incoming];
   if (!save(KR, recipes)) return null;
-  Object.assign(st, { custom: pack.custom, prices: pack.prices, pantry: pack.pantry }); rebuildCat(); persist();
+  Object.assign(st, { custom: pack.custom, prices: pack.prices, pantry: pack.pantry, week: pack.week }); rebuildCat(); persist();
   toast(`${incoming.length} recipes added`);
   return pack.ask;
 }
@@ -811,18 +880,21 @@ const A = {
   unplan: (e) => { st.plan = st.plan.filter((p) => p.id !== e.dataset.id); persist(); render(); },
   skip: (e) => { const id = e.dataset.id; (st.history[id] ||= {}).skipUntil = Date.now() + C.SKIP_DAYS * 86400000; persist(); render(); toast("Won't suggest it this week"); },
   later: (e) => { const p = st.plan.find((x) => x.id === e.dataset.id); if (p) p.at = Date.now(); persist(); render(); },
-  rate: (e) => rateSheet(e.dataset.id),
-  star: (e) => rateSheet(e.dataset.id, +e.dataset.v),
-  savestar: (e) => {
-    const id = e.dataset.id, stars = +e.dataset.v; if (!stars) return;
-    const h = (st.history[id] ||= {}); (h.log ||= []).push({ at: Date.now(), stars }); delete h.skipUntil;
-    st.plan = st.plan.filter((p) => p.id !== id);
-    const r = byId(id);
-    const used = r ? C.useFromPantry(st.pantry, C.viewRecipe(r, adj(id), cat, st.prices)) : { used: [] };
-    if (used.used.length) st.pantry = used.pantry;
-    persist(); closeSheet(); render();
-    toast(`Saved. Coming back ${C.repeatLabel(stars)}${used.used.length ? '. Pantry updated' : ''}`);
+  rate: (e) => (st.suggest ? rateSheet(e.dataset.id) : madeSheet(e.dataset.id)),
+  madego: (e) => cooked(e.dataset.id, null),
+  suggest: () => { st.suggest = !st.suggest; persist(); render(); },
+  day: (e) => daySheet(+e.dataset.v),
+  dayadd: (e) => { const i = +e.dataset.v; setDay(i, [...(st.week?.[i] || []).filter(byId), e.dataset.id]); },
+  dayoff: (e) => { const i = +e.dataset.v; setDay(i, st.week[i].filter(byId).filter((_, n) => n !== +e.dataset.n)); },
+  macros: (e) => macroSheet(e.dataset.id),
+  macrosave: (e) => {
+    const r = byId(e.dataset.id), m = {};
+    for (const k of ['kcal', 'p', 'c', 'f']) { m[k] = parseFloat($(`#mm-${k}`).value); if (!(m[k] >= 0)) { toast('Fill in all four numbers'); return; } }
+    Object.assign(r, m, { ownMacros: true }); delete r.noMacros;
+    save(KR, recipes); closeSheet(); render(); toast('Macros saved');
   },
+  star: (e) => rateSheet(e.dataset.id, +e.dataset.v),
+  savestar: (e) => { if (+e.dataset.v) cooked(e.dataset.id, +e.dataset.v); },
   'q-': (e) => nudge(route()[1] && decodeURIComponent(route()[1]), +e.dataset.i, -1),
   'q+': (e) => nudge(decodeURIComponent(route()[1]), +e.dataset.i, 1),
   's-': () => { const id = decodeURIComponent(route()[1]); const r = byId(id); const cur = adj(id).servings || r.servings; setAdj(id, { servings: Math.max(1, cur - 1) === r.servings ? null : Math.max(1, cur - 1) }); },
@@ -892,7 +964,7 @@ const A = {
   wipego: (e) => {
     recipes = []; save(KR, recipes);
     if (e.dataset.v === 'all') { for (const k of Object.keys(st)) delete st[k]; Object.assign(st, blank()); rebuildCat(); }
-    else Object.assign(st, { history: {}, adjust: {}, plan: [], checked: {}, rotation: { ...blank().rotation, perWeek: st.rotation.perWeek } });
+    else Object.assign(st, { history: {}, adjust: {}, plan: [], checked: {}, week: null, rotation: { ...blank().rotation, perWeek: st.rotation.perWeek } });
     persist(); closeSheet();
     if (e.dataset.v === 'all') { ob = 'style'; renderOb(); }
     location.hash = '#today'; render(); toast(e.dataset.v === 'all' ? 'Everything erased' : 'Recipes erased. Import or add new ones');
