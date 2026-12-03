@@ -2602,7 +2602,7 @@
 "c": 3,
 "f": 0.2,
 "rx": "lettuce",
-"each": null,
+"each": 400,
 "tsp": null,
 "serving": null,
 "staple": false,

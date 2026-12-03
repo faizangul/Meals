@@ -400,13 +400,35 @@ export function expiringSoon(pantry, cat, today, within = 3) {
   return out.sort((a, b) => a.left - b.left || a.ingredient.name.localeCompare(b.ingredient.name));
 }
 
-// Staples below the amount the person wants to keep in.
-export function lowStock(pantry, cat) {
+// What one round of the every-week meals uses: { ingredientId -> grams }.
+export function weeklyUse(recipes, adjust, cat) {
+  const use = new Map();
+  for (const r of recipes) {
+    if (!r.weekly) continue;
+    for (const it of viewRecipe(r, adjust[r.id], cat).items) {
+      if (!it.ingredient || it.ingredient.free || it.optional || !(it.totalG > 0)) continue;
+      use.set(it.ingredient.id, (use.get(it.ingredient.id) || 0) + it.totalG);
+    }
+  }
+  return use;
+}
+
+// The plan plus every-week meals not already in it, so the next round is always covered but never counted twice.
+export function withWeekly(plan, recipes, adjust) {
+  const planned = new Set(plan.map((x) => x.recipe.id));
+  return [...plan, ...recipes.filter((r) => r.weekly && !planned.has(r.id)).map((recipe) => ({ recipe, adj: adjust[recipe.id] || {}, weekly: true }))];
+}
+
+// Things below the amount the person wants to keep in, or without enough left for their every-week meals.
+export function lowStock(pantry, cat, weekly = new Map()) {
   const out = [];
-  for (const [id, entry] of Object.entries(pantry || {})) {
+  for (const id of new Set([...Object.keys(pantry || {}), ...weekly.keys()])) {
     const ingredient = cat.get(id);
-    if (!ingredient || !(entry.min > 0) || entry.g == null || entry.g >= entry.min) continue;
-    out.push({ id, ingredient, entry, short: entry.min - entry.g });
+    const entry = pantry?.[id] || { g: 0 };
+    const week = weekly.get(id) || 0;
+    const level = Math.max(entry.min || 0, week);
+    if (!ingredient || entry.g == null || !(level - entry.g > 0.05)) continue;
+    out.push({ id, ingredient, entry, week, level, short: level - entry.g });
   }
   return out.sort((a, b) => a.ingredient.name.localeCompare(b.ingredient.name));
 }
@@ -433,6 +455,17 @@ export function useFromPantry(pantry, view) {
     else next[id] = { ...entry, g };
   }
   return { pantry: next, used };
+}
+
+// Takes an amount off by hand, for things eaten outside a recipe.
+export function takeFromPantry(pantry, id, g) {
+  const entry = pantry[id];
+  if (!entry || entry.g == null || !(g > 0)) return pantry;
+  const next = { ...pantry };
+  const left = Math.max(0, entry.g - g);
+  if (left < 0.05 && !(entry.min > 0)) delete next[id];
+  else next[id] = { ...entry, g: left };
+  return next;
 }
 
 // ---------- Rotation: three weeks of different meals, so nothing comes round too often
@@ -530,3 +563,36 @@ export function makeIngredient(input, id) {
 }
 // Yours come first, so a recipe line like "tofu" finds your tofu.
 export const withOwn = (own, base) => [...(own || []), ...base];
+
+// A recipe file can also carry own ingredients, prices and stock to ask about.
+// Only fills gaps: prices, amounts and ingredients already on the device stay as they are.
+// data.stock: [{ id, g, min }] is what one pack holds. Nothing counts as in stock until the person says so.
+export function mergePack(state, data, base) {
+  const custom = [...(state.custom || [])];
+  const alias = new Map();
+  for (const raw of Array.isArray(data.ingredients) ? data.ingredients : []) {
+    if (!raw?.id) continue;
+    const ing = { ...makeIngredient(raw, raw.id), tsp: raw.tsp > 0 ? raw.tsp : null };
+    if (raw.pack > 0) Object.assign(ing, { pack: raw.pack, packLabel: raw.packLabel || `${raw.pack} g` });
+    const same = [...custom, ...base].find((x) => x.id === ing.id || x.name.toLowerCase() === ing.name.toLowerCase());
+    if (same) alias.set(ing.id, same.id);
+    else custom.push(ing);
+  }
+  const real = (id) => alias.get(id) || id;
+  const cat = indexCatalogue(withOwn(custom, base));
+  const prices = { ...state.prices };
+  for (const [key, p] of Object.entries(data.prices || {})) {
+    const id = real(key);
+    if (cat.has(id) && !prices[id] && p?.price >= 0 && p.amount > 0) prices[id] = { ...p, at: Date.now() };
+  }
+  const pantry = { ...state.pantry };
+  const ask = [];
+  for (const s of Array.isArray(data.stock) ? data.stock : []) {
+    const id = real(s?.id);
+    if (!cat.has(id) || !(s.g > 0)) continue;
+    if (!pantry[id] && s.min > 0) pantry[id] = { g: 0, min: s.min };
+    if (!pantry[id] || pantry[id].g === 0) ask.push({ id, g: s.g });
+  }
+  const recipes = readPack(data).map((r) => ({ ...r, items: r.items.map((it) => (alias.has(it.ing) ? { ...it, ing: real(it.ing) } : it)) }));
+  return { custom, prices, pantry, ask, recipes };
+}

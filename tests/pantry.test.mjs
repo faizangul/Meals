@@ -154,3 +154,50 @@ test('your own ingredient is priced, stocked and costed like any other', () => {
   assert.equal(l.buy[0].cost, 4);
   assert.equal(C.defaultUseBy(tofu, TODAY), '2026-12-08');
 });
+
+test('an every-week meal sets its own reminder level, from what it uses', () => {
+  const recs = [meal('a', [['oats', 250], ['greek_yoghurt', 500]], { weekly: true }), meal('b', [['greek_yoghurt', 250]], { weekly: true }), meal('c', [['rice_dry', 500]])];
+  const use = C.weeklyUse(recs, {}, cat);
+  assert.deepEqual([...use], [['oats', 250], ['greek_yoghurt', 750]]);
+  const low = C.lowStock({ oats: { g: 250 }, greek_yoghurt: { g: 400 } }, cat, use);
+  assert.deepEqual(low.map((x) => [x.id, x.short]), [['greek_yoghurt', 350]]);
+  assert.deepEqual(C.lowStock({ oats: { g: null } }, cat, use).map((x) => x.id), ['greek_yoghurt']);
+});
+
+test('every-week meals are on the shopping list once, planned or not', () => {
+  const recs = [meal('a', [['chicken_mince', 500]], { weekly: true })];
+  const buy = (plan, pantry) => C.shoppingList(C.withWeekly(plan, recs, {}), cat, {}, new Set(), pantry).buy;
+  assert.equal(buy([], {})[0].packs, 1);
+  assert.equal(buy([{ recipe: recs[0], adj: {} }], {})[0].packs, 1);
+  assert.equal(buy([{ recipe: recs[0], adj: {} }], { chicken_mince: { g: 500 } }).length, 0);
+});
+
+test('taking some off by hand', () => {
+  assert.equal(C.takeFromPantry({ oats: { g: 500 } }, 'oats', 50).oats.g, 450);
+  assert.equal(C.takeFromPantry({ oats: { g: 50 } }, 'oats', 60).oats, undefined);
+  assert.deepEqual(C.takeFromPantry({ oats: { g: 50, min: 10 } }, 'oats', 60).oats, { g: 0, min: 10 });
+});
+
+test('a file with ingredients, prices and stock only fills gaps', () => {
+  const mine = C.makeIngredient({ name: 'Tofu' }, 'own-mine');
+  const state = { custom: [mine], prices: { oats: { price: 9, amount: 1, unit: 'kg' } }, pantry: { oats: { g: 70 } } };
+  const data = { format: 'meals-pack', recipes: [meal('a', [['own-tofu', 300], ['own-new', 5]])],
+    ingredients: [{ id: 'own-tofu', name: 'tofu' }, { id: 'own-new', name: 'New thing', each: 1, tsp: 5, pack: 6, packLabel: '6 pack' }],
+    prices: { oats: { price: 1, amount: 500, unit: 'g' }, 'own-tofu': { price: 2, amount: 300, unit: 'g', brand: 'B' } },
+    stock: [{ id: 'oats', g: 500 }, { id: 'own-tofu', g: 300 }, { id: 'own-new', g: 1, min: 1 }] };
+  const out = C.mergePack(state, data, ingredients);
+  assert.deepEqual(out.custom.map((x) => x.id), ['own-mine', 'own-new']);
+  assert.deepEqual([out.custom[1].pack, out.custom[1].packLabel, out.custom[1].tsp], [6, '6 pack', 5]);
+  assert.equal(out.prices.oats.price, 9);
+  assert.equal(out.prices['own-mine'].brand, 'B');
+  assert.deepEqual(out.pantry, { oats: { g: 70 }, 'own-new': { g: 0, min: 1 } });
+  assert.deepEqual(out.ask, [{ id: 'own-mine', g: 300 }, { id: 'own-new', g: 1 }]);
+  assert.deepEqual(out.recipes[0].items.map((i) => i.ing), ['own-mine', 'own-new']);
+  assert.equal(state.custom.length, 1);
+});
+
+test('a plain recipe file still imports and changes nothing else', () => {
+  const state = { custom: [], prices: {}, pantry: { oats: { g: 70 } } };
+  const out = C.mergePack(state, { format: 'meals-pack', recipes: [meal('a', [['oats', 10]])] }, ingredients);
+  assert.deepEqual([out.custom, out.prices, out.pantry, out.ask], [[], {}, state.pantry, []]);
+});
