@@ -201,3 +201,15 @@ test('a plain recipe file still imports and changes nothing else', () => {
   const out = C.mergePack(state, { format: 'meals-pack', recipes: [meal('a', [['oats', 10]])] }, ingredients);
   assert.deepEqual([out.custom, out.prices, out.pantry, out.ask], [[], {}, state.pantry, []]);
 });
+
+test('a locked file opens only with its code, however it is typed', async () => {
+  const box = await C.lockPack({ a: 'é 1' }, 'abcd-efgh');
+  assert.ok(!JSON.stringify(box).includes('é'));
+  assert.deepEqual(await C.unlockPack(box, ' ABCD efgh '), { a: 'é 1' });
+  await assert.rejects(C.unlockPack(box, 'abcd-efgx'), /code/);
+});
+
+test('every-week meals stay out of the three-week rotation', () => {
+  const recs = [meal('a', [['beef_lean', 400]], { weekly: true }), meal('b', [['beef_lean', 400]])];
+  assert.ok(!C.fillRotation(recs, {}, cat, {}, {}, { mode: 'casual', perWeek: 1, now: 0 }).weeks.flat().includes('a'));
+});

@@ -146,7 +146,7 @@ nav.bottom svg{width:24px;height:24px;stroke:currentColor;fill:none;stroke-width
 <input type="file" id="file" hidden>
 <script type="module">
 import * as C from './core.js';
-const BUILD = 8;
+const BUILD = 9;
 const KS = 'meals.state.v1', KR = 'meals.recipes.v1', KC = 'meals.catalogue.v1';
 const load = (k, d) => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch { return d; } };
 const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { toast('Could not save on this device'); return false; } };
@@ -531,12 +531,39 @@ function saveIng() {
 // ---------- Plan: three-week rotation
 const dayMonth = (key) => { const [y, m, d] = key.split('-').map(Number); return new Date(y, m - 1, d).toLocaleDateString('en-AU', { day: 'numeric', month: 'short' }); };
 const weekDates = (i) => { const a = C.addDays(C.weekStart(today()), i * 7); return `${dayMonth(a)} – ${dayMonth(C.addDays(a, 6))}`; };
+// Meals made every week, whatever the rotation is doing.
+function weeklyPlan() {
+  const ms = recipes.filter((r) => r.weekly);
+  if (!ms.length) return `<div class="card" style="margin-bottom:18px"><b>Your weekly meals</b><p class="small mute" style="margin-top:3px">Load the meals, prices and pantry items set up for you.</p><button class="btn main wide" style="margin-top:10px" data-a="mine">Load my weekly meals</button></div>`;
+  return `<h3 style="margin-top:0">Every week</h3><div class="list">${ms.map((r) => { const v = C.viewRecipe(r, adj(r.id), cat, st.prices); return `<a class="line" href="#r/${encodeURIComponent(r.id)}" style="color:inherit"><div class="grow"><b>${esc(r.name)}</b><div class="small mute num">${C.fmtQty(v.servings)} ${esc(plural(perWord(r), v.servings))} · ${Math.round(v.per.kcal)} kcal · ${Math.round(v.per.p)}g protein${costBit(v)}${madeThisWeek(r.id) ? ' · <span style="color:var(--accent)">made ✓</span>' : ''}</div></div><span class="chev" aria-hidden="true">›</span></a>`; }).join('')}</div>
+  <p class="small mute" style="margin:6px 2px 24px">Open one and tap “I made this” to take it out of your pantry.</p>`;
+}
+function mineSheet() {
+  sheet(`<h2>Load my weekly meals</h2><p class="small mute" style="margin-top:3px">Type your code. You only need it once on this phone. Prices and amounts you've already entered stay as they are.</p>
+  <label class="field"><span>Code</span><input id="mine-code" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false"></label>
+  <button class="btn main wide" style="margin-top:16px" data-a="minego">Load</button><button class="btn quiet wide" data-a="close">Cancel</button>`);
+}
+async function loadMine(btn) {
+  const code = $('#mine-code').value;
+  if (!code.trim()) { toast('Type your code'); return; }
+  btn.disabled = true;
+  try {
+    const res = await fetch('data/mine.json', { cache: 'no-cache' }).catch(() => null);
+    if (!res?.ok) throw new Error('Check your connection and try again');
+    const ask = applyPack(await C.unlockPack(await res.json(), code));
+    if (!ask) return;
+    closeSheet(); location.hash = '#plan'; render();
+    // The hash change closes any open sheet, so ask once it has settled.
+    if (ask.length) setTimeout(() => stockSheet(ask), 60);
+  } catch (err) { toast(err.message); } finally { btn.disabled = false; }
+}
 function renderPlan() {
-  if (!recipes.length) { app.innerHTML = `<h1>Plan</h1>${needRecipes()}`; return; }
+  if (!recipes.length) { app.innerHTML = `<h1>Plan</h1>${weeklyPlan()}${needRecipes()}`; return; }
+  if (recipes.every((r) => r.weekly)) { app.innerHTML = `<h1>Plan</h1>${weeklyPlan()}`; return; }
   const ro = st.rotation;
   const perWeek = `<div class="row between card" style="padding:9px 14px"><span>Meals a week</span><div class="step"><button data-a="pw" data-v="-1" aria-label="Fewer">−</button><b class="num" style="width:36px;text-align:center;font-size:18px">${ro.perWeek}</b><button data-a="pw" data-v="1" aria-label="More">+</button></div></div>`;
   if (!ro.start) {
-    app.innerHTML = `<h1>Plan</h1><p class="mute">Three weeks of different meals on repeat. Nothing comes back for three weeks, so you don't get sick of it. Meals in the same week share fresh ingredients, so less goes in the bin.</p>
+    app.innerHTML = `<h1>Plan</h1>${weeklyPlan()}<p class="mute">Three weeks of different meals on repeat. Nothing comes back for three weeks, so you don't get sick of it. Meals in the same week share fresh ingredients, so less goes in the bin.</p>
     <h3>How many different meals each week</h3>${perWeek}<p class="small mute" style="margin:6px 2px 0">Batch cook these. 3 or 4 meals in different flavours is usually plenty.</p>
     <button class="btn main wide" style="margin-top:18px" data-a="buildrot">Build my 3 weeks</button>`;
     return;
@@ -555,7 +582,7 @@ function renderPlan() {
     ${shared.length ? `<p class="small mute" style="margin:6px 2px 0">Shares ${esc(C.listWords(shared.map((x) => x.ingredient.name.toLowerCase())))}, so less goes to waste.</p>` : ''}
     ${i < 2 && ids.length ? `<button class="btn ${i === 0 ? 'main' : ''} wide" style="margin-top:8px" data-a="loadweek" data-v="${w}" ${allIn ? 'disabled' : ''}>${allIn ? 'All in your plan' : i === 0 ? 'Add this week to plan' : 'Shop ahead for next week'}</button>` : ''}`;
   };
-  app.innerHTML = `<h1>Plan</h1><p class="small mute">Your weeks repeat A, B, C. Swap anything you don't fancy.</p>
+  app.innerHTML = `<h1>Plan</h1>${weeklyPlan()}<p class="small mute">Your weeks repeat A, B, C. Swap anything you don't fancy.</p>
   ${short ? `<div class="note">You have fewer meals than slots, so some repeat across weeks. Add recipes for more variety.</div>` : ''}
   ${order.map(card).join('')}
   <h3>Change the rotation</h3>${perWeek}
@@ -653,7 +680,7 @@ function renderYou() {
   <h3>Leave these out</h3>
   <div class="chips" style="margin:0">${['chicken', 'beef', 'pork', 'seafood', 'turkey'].map((d) => `<button class="chip ${st.diet.includes(d) ? 'on' : ''}" data-a="diet" data-v="${d}">${d[0].toUpperCase() + d.slice(1)}</button>`).join('')}</div>
   <h3>Recipes</h3>
-  <div class="card"><p>${recipes.length} recipes on this device.</p><div class="row wrap" style="margin-top:10px"><button class="btn" data-a="import">Import file</button><button class="btn" data-a="add">Add by hand</button></div></div>
+  <div class="card"><p>${recipes.length} recipes on this device.</p><div class="row wrap" style="margin-top:10px"><button class="btn" data-a="mine">Load my weekly meals</button><button class="btn" data-a="import">Import file</button><button class="btn" data-a="add">Add by hand</button></div></div>
   <h3>Prices and ingredients</h3>
   <a class="card line" href="#prices" style="padding:14px 16px"><div class="grow"><b>Ingredient prices</b><div class="small mute">${pricedCount()} ${pricedCount() === 1 ? 'item' : 'items'} priced so far. Add them by hand.</div></div><span class="chev" aria-hidden="true">›</span></a>
   <a class="card line" href="#ingredients" style="padding:14px 16px;margin-top:8px"><div class="grow"><b>My ingredients</b><div class="small mute">${st.custom.length ? `${st.custom.length} added` : "Add things the built-in list doesn't have"}</div></div><span class="chev" aria-hidden="true">›</span></a>
@@ -739,6 +766,18 @@ function exportFile(name, data) {
   const a = Object.assign(document.createElement('a'), { href: url, download: name });
   document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 2000);
 }
+// Adds a recipe file's contents. Returns the stock to ask about, or null if it couldn't be saved.
+function applyPack(data) {
+  const pack = C.mergePack(st, data, base);
+  const incoming = pack.recipes;
+  const ids = new Set(incoming.map((r) => r.id));
+  for (const r of incoming) { const old = byId(r.id); if (old && 'weekly' in old) r.weekly = old.weekly; }
+  recipes = [...recipes.filter((r) => !ids.has(r.id)), ...incoming];
+  if (!save(KR, recipes)) return null;
+  Object.assign(st, { custom: pack.custom, prices: pack.prices, pantry: pack.pantry }); rebuildCat(); persist();
+  toast(`${incoming.length} recipes added`);
+  return pack.ask;
+}
 let fileMode = 'recipes';
 function chooseFile(mode) { fileMode = mode; const f = $('#file'); f.value = ''; f.click(); }
 $('#file').addEventListener('change', async (e) => {
@@ -751,15 +790,8 @@ $('#file').addEventListener('change', async (e) => {
       if (data.format !== 'meals-backup' || !data.state) throw new Error('That file is not a Meals backup.');
       Object.assign(st, blank(), data.state); migrate(); rebuildCat(); st.prices = C.migratePrices(st.prices, cat); recipes = data.recipes || []; persist(); save(KR, recipes); toast('Backup restored');
     } else {
-      const pack = C.mergePack(st, data, base);
-      const incoming = pack.recipes;
-      const ids = new Set(incoming.map((r) => r.id));
-      for (const r of incoming) { const old = byId(r.id); if (old && 'weekly' in old) r.weekly = old.weekly; }
-      recipes = [...recipes.filter((r) => !ids.has(r.id)), ...incoming];
-      if (!save(KR, recipes)) return;
-      Object.assign(st, { custom: pack.custom, prices: pack.prices, pantry: pack.pantry }); rebuildCat(); persist();
-      ask = pack.ask;
-      toast(`${incoming.length} recipes added`);
+      ask = applyPack(data);
+      if (!ask) return;
     }
   } catch (err) { toast(err.message.startsWith('That') || err.message.startsWith('No ') ? err.message : "Couldn't read that file"); return; }
   renderOb(); render();
@@ -811,6 +843,8 @@ const A = {
     st.pantry = C.takeFromPantry(st.pantry, id, toG(v, ing.each ? 'pcs' : 'g', ing));
     persist(); closeSheet(); render(); toast(`${ing.name}: ${st.pantry[id]?.g > 0 ? `${amountOf(ing, st.pantry[id].g)} left` : 'none left'}`);
   },
+  mine: mineSheet,
+  minego: loadMine,
   stockgo: () => {
     let n = 0;
     for (const box of document.querySelectorAll('#sheet [data-stock]:checked')) { st.pantry = C.addToPantry(st.pantry, cat.get(box.dataset.stock), +box.dataset.g, today()); n++; }

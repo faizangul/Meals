@@ -499,7 +499,7 @@ export function sharedPerishables(ids, recipes, cat) {
 
 const rotationPool = (recipes, history, diet) => {
   const banned = new Set(diet || []);
-  return recipes.filter((r) => mealType(r) === 'meal' && !r.tags?.some((t) => banned.has(t)) && lastCooked(history[r.id]?.log)?.stars !== 1);
+  return recipes.filter((r) => mealType(r) === 'meal' && !r.weekly && !r.tags?.some((t) => banned.has(t)) && lastCooked(history[r.id]?.log)?.stars !== 1);
 };
 
 // Fills three weeks without repeating a meal across them, using the usual suggestions
@@ -595,4 +595,24 @@ export function mergePack(state, data, base) {
   }
   const recipes = readPack(data).map((r) => ({ ...r, items: r.items.map((it) => (alias.has(it.ing) ? { ...it, ing: real(it.ing) } : it)) }));
   return { custom, prices, pantry, ask, recipes };
+}
+
+// The owner's own meals ship inside the (public) app, encrypted. Only their code opens them.
+const b64 = (buf) => btoa(Array.from(new Uint8Array(buf), (x) => String.fromCharCode(x)).join(''));
+const unb64 = (s) => Uint8Array.from(atob(s), (x) => x.charCodeAt(0));
+async function packKey(code, salt) {
+  const clean = String(code).toLowerCase().replace(/[^a-z0-9]/g, '');
+  const raw = await crypto.subtle.importKey('raw', new TextEncoder().encode(clean), 'PBKDF2', false, ['deriveKey']);
+  return crypto.subtle.deriveKey({ name: 'PBKDF2', hash: 'SHA-256', salt, iterations: 600000 }, raw, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+}
+export async function lockPack(data, code) {
+  const salt = crypto.getRandomValues(new Uint8Array(16)), iv = crypto.getRandomValues(new Uint8Array(12));
+  const out = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, await packKey(code, salt), new TextEncoder().encode(JSON.stringify(data)));
+  return { salt: b64(salt), iv: b64(iv), data: b64(out) };
+}
+export async function unlockPack(box, code) {
+  const key = await packKey(code, unb64(box.salt));
+  let plain;
+  try { plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: unb64(box.iv) }, key, unb64(box.data)); } catch { throw new Error("That code isn't right"); }
+  return JSON.parse(new TextDecoder().decode(plain));
 }
