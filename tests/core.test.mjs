@@ -213,7 +213,8 @@ test('the shared ingredient table has no gaps', () => {
 test('the app build number and the offline cache version move together', () => {
   const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
   const sw = readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
-  assert.equal(html.match(/BUILD = (\d+)/)[1], sw.match(/meals-v(\d+)/)[1]);
+  assert.equal(html.match(/BUILD = (\d+);/)[1], sw.match(/meals-v(\d+)/)[1]);
+  assert.equal(String(C.VERSION), sw.match(/meals-v(\d+)/)[1]);
 });
 
 test('snacks are not judged against a full meal target', () => {

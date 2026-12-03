@@ -716,7 +716,7 @@ function pantrySheet(id) {
   <p class="small mute" style="margin-top:5px">Below this, it goes on your shopping list by itself.</p>
   <button class="btn main wide" style="margin-top:16px" data-a="psave">Save</button>
   ${e.g > 0 ? `<button class="btn wide" style="margin-top:8px" data-a="pate" data-v="${esc(id)}">I ate some of this</button>` : ''}
-  ${id && st.pantry[id] ? `<button class="btn wide danger" style="margin-top:8px" data-a="pgone" data-v="${esc(id)}">Remove from pantry</button>` : ''}
+  ${id && st.pantry[id] ? `<button class="btn wide danger" style="margin-top:8px" data-a="pgone" data-v="${esc(id)}">${e.min ? 'None left' : 'Remove from pantry'}</button>` : ''}
   <button class="btn quiet wide" data-a="close">Cancel</button>`);
 }
 // After importing a file that lists stock: which of these are at home right now?
@@ -808,7 +808,7 @@ function renderPlan() {
   ${w.count ? `<div class="card"><b>Average planned day</b>${macroTiles(w.avg, dayTarget())}${notCounted(w.avg.missing)}${avg ? `<p class="small num" style="margin-top:10px"><b>Eaten this week</b>, average of ${ate.length} full ${ate.length === 1 ? 'day' : 'days'} logged:<br>${macroLine(avg)}</p>` : ''}</div>` : ''}
   <h3>Days</h3><div class="list">${WEEKDAYS.map((name, i) => { const ids = (st.week?.[i] || []).filter(byId), d = w.days[i], e = logged[i]; return `<button class="line" data-a="day" data-v="${i}"><div class="grow"><b>${name}</b>${i === now ? '<span class="now">Today</span>' : ''}<div class="small mute">${esc(ids.map((id) => byId(id).name).join(', ')) || 'No meals yet'}</div>${ids.length ? `<div class="small num">${Math.round(d.kcal)} kcal · ${Math.round(d.p)}g protein planned${d.missing.length ? ' <span class="hot">+ not counted</span>' : ''}</div>` : ''}${e.count ? `<div class="small num" style="color:var(--accent)">${Math.round(e.kcal)} kcal · ${Math.round(e.p)}g protein eaten</div>` : ''}</div><span class="chev" aria-hidden="true">›</span></button>`; }).join('')}</div>
   <p class="small mute" style="margin:6px 2px 0">Tap a day to change its meals. The same week repeats.</p>
-  ${ms.length ? `<h3>Meals in my week</h3><div class="list">${ms.map((r) => { const n = C.servesPlanned(st.week, r.id), makes = adj(r.id).servings || r.servings, batch = !C.oneAtATime(r); const left = C.readyBatches(st.batches, r.id).reduce((a, b) => a + b.left, 0); return `<a class="line" href="#r/${encodeURIComponent(r.id)}" style="color:inherit"><div class="grow"><b>${esc(r.name)}</b><div class="small mute num">${r.noMacros ? '<span class="hot">No macros yet</span>' : `${Math.round(C.viewRecipe(r, adj(r.id), cat).per.kcal)} kcal · ${Math.round(C.viewRecipe(r, adj(r.id), cat).per.p)}g protein`}${batch ? ` · ${left ? `${servesText(left)} cooked` : 'not cooked yet'}` : ''}</div>${!n ? '<div class="small hot">Not on any day</div>' : batch && n !== makes ? `<div class="small hot">Makes ${C.fmtQty(makes)}, but on ${n} ${n === 1 ? 'day' : 'days'}</div>` : ''}</div><span class="chev" aria-hidden="true">›</span></a>`; }).join('')}</div>` : ''}`;
+  ${ms.length ? `<h3>Meals in my week</h3><div class="list">${ms.map((r) => { const n = C.servesPlanned(st.week, r.id), makes = adj(r.id).servings || r.servings, batch = !C.oneAtATime(r); const left = C.readyBatches(st.batches, r.id).reduce((a, b) => a + b.left, 0); return `<a class="line" href="#r/${encodeURIComponent(r.id)}" style="color:inherit"><div class="grow"><b>${esc(r.name)}</b><div class="small mute num">${!perOf(r.id) ? '<span class="hot">No macros yet</span>' : `${Math.round(perOf(r.id).kcal)} kcal · ${Math.round(perOf(r.id).p)}g protein`}${batch ? ` · ${left ? `${servesText(left)} cooked` : 'not cooked yet'}` : ''}</div>${!n ? '<div class="small hot">Not on any day</div>' : batch && n !== makes ? `<div class="small hot">Makes ${C.fmtQty(makes)}, but on ${n} ${n === 1 ? 'day' : 'days'}</div>` : ''}</div><span class="chev" aria-hidden="true">›</span></a>`; }).join('')}</div>` : ''}`;
 }
 function daySheet(i, keep) {
   const ids = (st.week?.[i] || []).filter(byId);
@@ -1186,7 +1186,7 @@ const A = {
   padd: () => pantrySheet(null),
   pedit: (e) => pantrySheet(e.dataset.v),
   psave: savePantry,
-  pgone: (e) => { delete st.pantry[e.dataset.v]; persist(); closeSheet(); render(); toast('Removed'); },
+  pgone: (e) => { const id = e.dataset.v, cur = st.pantry[id]; if (cur?.min) st.pantry[id] = { ...cur, g: 0, at: Date.now() }; else delete st.pantry[id]; persist(); closeSheet(); render(); toast(cur?.min ? "It's on your shopping list" : 'Removed'); },
   pw: (e) => { st.rotation.perWeek = Math.min(7, Math.max(1, st.rotation.perWeek + +e.dataset.v)); persist(); render(); },
   buildrot: () => {
     const { weeks } = C.fillRotation(recipes, st.history, cat, st.prices, st.adjust, { mode: st.mode, target: st.target, diet: st.diet, perWeek: st.rotation.perWeek, seed: Date.now() });
