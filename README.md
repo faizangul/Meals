@@ -9,6 +9,7 @@ A phone-first web app for knowing what's in your pantry, what you can cook from 
 - **Made it differently.** When you cook or eat a meal, anything not in the pantry starts unticked, and you can untick more. Macros change by exactly what was left out, and the log says "Made without …". Meals that make several serves are cooked once, and each serve after that is one tap.
 - **Pantry.** Amounts, use-by dates and an optional "keep at least". Tap an item to take some off: "I ate it" logs its macros, "Threw it out" counts as waste (with its cost when priced). Each item shows its macros per 100 g.
 - **Shop.** The next trip: what your regular meals need beyond what's in the pantry, plus anything below its minimum, plus what you add. The total is at the top, with cost by section. Tick items and put them in the pantry in one tap.
+- **Where to find things.** Give any item a usual store (tap “+ Where to buy” on Shop, or in the item's details). Shop then lists by store, each with its own subtotal, in section order; “By section” is one tap away. It's a label for planning the trip, not a price comparison.
 - **Prices are yours.** The app ships with none. Add what you paid and how much you got (Settings → Prices, or "Add price" on Shop).
 - **Everything stays on the device.** No accounts, no server.
 

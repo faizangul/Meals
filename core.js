@@ -1,7 +1,7 @@
 // Meals: all the sums and decisions, with no screen code, so they can be tested.
 
 // Raised with BUILD in index.html and CACHE in sw.js, which checks that all three match before switching over.
-export const VERSION = 16;
+export const VERSION = 17;
 
 // How long a rating keeps a recipe out of the rotation, in days.
 export const REPEAT_DAYS = { 5: 7, 4: 14, 3: 30, 2: 75, 1: Infinity };
@@ -896,4 +896,38 @@ export function draftFrom(recipe, cat) {
     macros: recipe.ownMacros ? { kcal: recipe.kcal, p: recipe.p, c: recipe.c, f: recipe.f } : { kcal: '', p: '', c: '', f: '' },
     steps: (recipe.steps || []).join('\n'),
   };
+}
+
+// ---------- Where you usually find things. stores: { ingredientId: 'Coles' }. A label for planning the trip, not a price comparison.
+export const ANY_STORE = 'Any store';
+export const COMMON_STORES = ['Aldi', 'Coles', 'Woolworths'];
+const cleanStore = (s) => String(s || '').trim().replace(/\s+/g, ' ');
+// Stores you've used first (most items first), then the common ones; names compared without case.
+export function knownStores(stores) {
+  const count = new Map();
+  for (const v of Object.values(stores || {})) { const s = cleanStore(v); if (s) count.set(s, (count.get(s) || 0) + 1); }
+  const used = [...count].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([s]) => s);
+  return [...used, ...COMMON_STORES.filter((s) => !used.some((u) => u.toLowerCase() === s.toLowerCase()))];
+}
+// Matches a typed name to one already used, so "coles " and "Coles" don't become two stores.
+export function storeName(typed, stores) {
+  const s = cleanStore(typed);
+  if (!s) return '';
+  // All lower case is how phones type; Capitalise It. Anything with capitals is kept as typed (IGA, ALDI).
+  return knownStores(stores).find((k) => k.toLowerCase() === s.toLowerCase()) || (s === s.toLowerCase() ? s.replace(/\b\p{L}/gu, (c) => c.toUpperCase()) : s);
+}
+// The shopping list split by store, each in aisle order, with its own subtotal. Things with no store go last.
+export function byStore(buy, stores) {
+  const groups = new Map();
+  for (const row of buy) {
+    const s = cleanStore(stores?.[row.ingredient.id]) || ANY_STORE;
+    if (!groups.has(s)) groups.set(s, []);
+    groups.get(s).push(row);
+  }
+  return [...groups].map(([store, rows]) => ({
+    store,
+    rows: rows.sort((a, b) => a.ingredient.aisle.localeCompare(b.ingredient.aisle) || a.ingredient.name.localeCompare(b.ingredient.name)),
+    cost: rows.reduce((n, r) => n + (r.cost ?? 0), 0),
+    unpriced: rows.filter((r) => r.cost == null).length,
+  })).sort((a, b) => (a.store === ANY_STORE) - (b.store === ANY_STORE) || b.rows.length - a.rows.length || a.store.localeCompare(b.store));
 }

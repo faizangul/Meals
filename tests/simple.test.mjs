@@ -133,3 +133,21 @@ test('typed macros win, a meal with no known ingredients and no macros is flagge
   assert.equal(again.id, typed.id);
   assert.equal(again.kcal, 450);
 });
+
+test('the list splits by store with subtotals, unassigned last, and store names stay tidy', () => {
+  const row = (id, cost) => ({ ingredient: cat.get(id), cost });
+  const buy = [row('egg', 6), row('spinach', null), row('chicken_breast', 12), row('rice_dry', 2)];
+  const stores = { egg: 'Aldi', chicken_breast: ' coles ', rice_dry: 'Aldi' };
+  const g = C.byStore(buy, stores);
+  assert.deepEqual(g.map((x) => x.store), ['Aldi', 'coles', C.ANY_STORE]);
+  assert.equal(g[0].cost, 8);
+  assert.equal(g[2].unpriced, 1);
+  assert.equal(g.reduce((n, x) => n + x.rows.length, 0), 4);
+  assert.deepEqual(C.knownStores({ a: 'Aldi', b: 'Aldi', c: 'IGA' }), ['Aldi', 'IGA', 'Coles', 'Woolworths']);
+  assert.equal(C.storeName('  aldi ', { a: 'Aldi' }), 'Aldi');
+  assert.equal(C.storeName('woolworths', {}), 'Woolworths');
+  assert.equal(C.storeName('Harris  Farm', {}), 'Harris Farm');
+  assert.equal(C.storeName('  ', {}), '');
+  assert.equal(C.storeName('harris farm', {}), 'Harris Farm');
+  assert.equal(C.storeName('IGA', {}), 'IGA');
+});
