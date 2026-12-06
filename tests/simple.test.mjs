@@ -101,3 +101,35 @@ test('energy split and a run of days', () => {
   assert.deepEqual(days.map((d) => d.day), ['2026-12-05', '2026-12-06', DAY]);
   assert.equal(days[2].kcal, 100);
 });
+
+test('a meal built from ingredient rows gets macros per serve from them', () => {
+  const ch = cat.get('chicken_breast'), rice = cat.get('rice_dry');
+  const { recipe, unknown, fromIngredients } = C.buildRecipe({ name: ' Chicken rice ', servings: 2, rows: [{ name: 'chicken breast', q: '400', unit: 'g' }, { name: rice.name, q: 0.2, unit: 'kg' }, { name: 'Mystery sauce', q: 2, unit: 'tbsp' }, { name: '' }] }, ingredients, 1000);
+  assert.equal(recipe.name, 'Chicken rice');
+  assert.equal(recipe.items.length, 3);
+  assert.deepEqual(unknown, ['Mystery sauce']);
+  assert.equal(fromIngredients, true);
+  assert.ok(Math.abs(recipe.p - Math.round(((400 * ch.p + 200 * rice.p) / 100 / 2) * 10) / 10) < 1e-9);
+  assert.equal(recipe.items[1].g, 200);
+  assert.equal(recipe.items[2].ing, null);
+  // Unchanged portions give exactly the saved macros.
+  assert.deepEqual(C.viewRecipe(recipe, {}, cat).per, { kcal: recipe.kcal, p: recipe.p, c: recipe.c, f: recipe.f });
+  // It works with the pantry check and the cook flow.
+  assert.deepEqual(C.canCook(recipe, {}, cat, { chicken_breast: { g: 400 } }).missing, [rice.name]);
+});
+
+test('typed macros win, a meal with no known ingredients and no macros is flagged, and it edits back', () => {
+  const typed = C.buildRecipe({ name: 'Wrap', servings: 1, rows: [{ name: 'Thing', q: 1, unit: 'pcs' }], macros: { kcal: '450', p: '30', c: '', f: '12' } }, ingredients).recipe;
+  assert.deepEqual([typed.kcal, typed.p, typed.c, typed.f], [450, 30, 0, 12]);
+  assert.equal(typed.noMacros, undefined);
+  const none = C.buildRecipe({ name: 'Wrap', rows: [{ name: 'Thing' }] }, ingredients).recipe;
+  assert.equal(none.noMacros, true);
+  assert.throws(() => C.buildRecipe({ name: '', rows: [{ name: 'x' }] }, ingredients), /name/);
+  assert.throws(() => C.buildRecipe({ name: 'x', rows: [] }, ingredients), /ingredient/);
+  const back = C.draftFrom(typed, cat);
+  assert.equal(back.rows[0].name, 'Thing');
+  assert.equal(back.macros.kcal, 450);
+  const again = C.buildRecipe(back, ingredients).recipe;
+  assert.equal(again.id, typed.id);
+  assert.equal(again.kcal, 450);
+});

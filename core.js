@@ -1,7 +1,7 @@
 // Meals: all the sums and decisions, with no screen code, so they can be tested.
 
 // Raised with BUILD in index.html and CACHE in sw.js, which checks that all three match before switching over.
-export const VERSION = 14;
+export const VERSION = 15;
 
 // How long a rating keeps a recipe out of the rotation, in days.
 export const REPEAT_DAYS = { 5: 7, 4: 14, 3: 30, 2: 75, 1: Infinity };
@@ -843,4 +843,57 @@ export function nextShop(recipes, adjust, cat, prices, pantry, extra = []) {
 // A run of days' eaten totals, oldest first, for the week chart.
 export function daysEaten(log, lastDay, n = 7) {
   return Array.from({ length: n }, (_, i) => { const day = addDays(lastDay, i - n + 1); return { day, ...dayEaten(log, day) }; });
+}
+
+// ---------- Your own meals, built from ingredient rows
+// Rough grams for kitchen measures; a piece uses the ingredient's usual weight.
+export const MEASURES = [['g', 'g'], ['ml', 'ml'], ['kg', 'kg'], ['pcs', 'pieces'], ['tbsp', 'tbsp'], ['tsp', 'tsp'], ['cup', 'cups']];
+export function measureG(q, unit, ing) {
+  const tsp = ing?.tsp || 5;
+  return { g: q, ml: q, kg: q * 1000, l: q * 1000, pcs: q * (ing?.each || 50), each: q * (ing?.each || 50), tbsp: q * tsp * 3, tsp: q * tsp, cup: q * 240, cups: q * 240 }[unit] ?? q;
+}
+// draft = { id?, name, servings, rows: [{ name, q, unit }], macros?: { kcal, p, c, f } per serve, steps: string, weekly }
+// Macros come from the ingredients unless the person typed their own. Rows the app doesn't know are kept but not counted.
+export function buildRecipe(draft, rows, now = Date.now()) {
+  const name = String(draft.name || '').trim();
+  if (!name) throw new Error('Give the meal a name');
+  const servings = Math.max(1, Math.round(+draft.servings || 1));
+  const items = [];
+  const unknown = [];
+  const sum = { kcal: 0, p: 0, c: 0, f: 0 };
+  for (const r of draft.rows || []) {
+    const label = String(r.name || '').trim();
+    if (!label) continue;
+    const ing = rows.find((x) => x.id !== 'water' && x.name.toLowerCase() === label.toLowerCase()) || null;
+    const q = parseFloat(r.q);
+    const has = Number.isFinite(q) && q > 0;
+    const unit = r.unit || 'g';
+    const g = has ? Math.round(measureG(q, unit, ing) * 10) / 10 : 0;
+    if (!ing) unknown.push(label);
+    else for (const k of MACROS) sum[k] += (g * ing[k]) / 100;
+    items.push({ text: has ? `${fmtQty(q)}${['g', 'ml', 'kg'].includes(unit) ? '' : ' '}${unit === 'pcs' ? '' : unit} ${label}`.replace(/\s+/g, ' ').trim() : label, sec: null, name: label.toLowerCase(), label, ing: ing?.id ?? null, optional: false, q: has ? q : null, unit, g });
+  }
+  if (!items.length) throw new Error('Add at least one ingredient');
+  const own = draft.macros && MACROS.some((k) => draft.macros[k] !== '' && draft.macros[k] != null && Number.isFinite(+draft.macros[k]));
+  const per = {};
+  for (const k of MACROS) per[k] = own ? Math.max(0, +draft.macros[k] || 0) : Math.round((sum[k] / servings) * 10) / 10;
+  const noMacros = !own && items.every((it) => !it.ing);
+  const steps = String(draft.steps || '').split('\n').map((s) => s.trim()).filter(Boolean);
+  const recipe = { id: draft.id || `own-${now.toString(36)}`, own: true, built: true, name, servings, unit: 'serve', mins: null, ...per, tags: ['mine'], items, steps, notes: [], weekly: !!draft.weekly, fresh: draft.fresh };
+  if (own) recipe.ownMacros = true;
+  if (noMacros) recipe.noMacros = true;
+  return { recipe, unknown, fromIngredients: !own };
+}
+// Back from a recipe to the rows the builder shows.
+export function draftFrom(recipe, cat) {
+  return {
+    id: recipe.id, name: recipe.name, servings: recipe.servings || 1, weekly: !!recipe.weekly, fresh: recipe.fresh,
+    rows: recipe.items.map((it) => {
+      const name = it.label || (it.ing && cat.get(it.ing)?.name) || it.name || it.text;
+      if (MEASURES.some(([u]) => u === it.unit)) return { name, q: it.q ?? '', unit: it.unit };
+      return { name, q: it.g > 0 ? it.g : '', unit: 'g' }; // book measures like "1 cup" come back as grams
+    }),
+    macros: recipe.ownMacros ? { kcal: recipe.kcal, p: recipe.p, c: recipe.c, f: recipe.f } : { kcal: '', p: '', c: '', f: '' },
+    steps: (recipe.steps || []).join('\n'),
+  };
 }

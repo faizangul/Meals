@@ -187,6 +187,22 @@ details.list summary{padding:14px 0;font-weight:590;cursor:pointer;list-style:no
 .big{font-size:40px;font-weight:750;letter-spacing:-.03em;line-height:1.05;font-variant-numeric:tabular-nums}
 .without{color:var(--hot);font-size:13px}
 .takeoff{display:grid;grid-template-columns:1fr 128px;gap:8px}
+/* Layout guards: iPhone Safari won't shrink date and select boxes or long words unless told to. */
+input,select,textarea{min-width:0;max-width:100%}input,select{min-height:44px}
+input[type=date]{-webkit-appearance:none;appearance:none;display:block;text-align:left;line-height:1.2}
+input[type=date]::-webkit-date-and-time-value{text-align:left}
+.grid2>*,.two>*,.unitrow>*,.takeoff>*,.priceform>*,.sum>*,.brow>*,.hb>*{min-width:0}
+.btn{white-space:nowrap}.line>.btn{flex:none}
+.line .grow b,.line .grow{overflow-wrap:anywhere}
+.sum{grid-template-columns:auto minmax(0,1fr)}.ring{width:116px;height:116px}.ring b{font-size:24px}
+.mbar .top{gap:8px;white-space:nowrap}.mbar .top b{overflow:hidden;text-overflow:ellipsis}
+@media (max-width:370px){.sum{grid-template-columns:1fr}.ring{margin:0 auto 4px}.tiles{grid-template-columns:repeat(2,1fr)}}
+.tile span{white-space:nowrap}
+.priceform{grid-template-columns:1fr 1fr 96px}
+.headbtns{display:flex;gap:8px;align-items:center}.headbtns .btn{min-height:44px;padding:0 14px}
+.brow{display:grid;grid-template-columns:minmax(0,1fr) 96px 44px;gap:6px;padding:10px 0;border-bottom:1px solid var(--line)}.brow:last-child{border-bottom:0}
+.brow .nm{grid-column:1/-1}.brow button{width:44px;height:44px;border-radius:10px;background:var(--soft);font-size:20px;color:var(--mute)}
+.brow .uk{grid-column:1/-1;font-size:12.5px;color:var(--hot);margin-top:-2px}
 details.more summary{cursor:pointer;list-style:none;color:var(--accent);font-weight:590;padding:10px 0}details.more summary::-webkit-details-marker{display:none}
 </style>
 </head>
@@ -199,7 +215,7 @@ details.more summary{cursor:pointer;list-style:none;color:var(--accent);font-wei
 <input type="file" id="file" hidden>
 <script type="module">
 import * as C from './core.js';
-const BUILD = 14;
+const BUILD = 15;
 // Same storage as before, so nothing already on the phone is lost.
 const KS = 'meals.state.v1', KR = 'meals.recipes.v1', KC = 'meals.catalogue.v1';
 const load = (k, d) => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch { return d; } };
@@ -244,7 +260,7 @@ const icons = {
 let toastT;
 function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), 2400); }
 function sheet(html, keep) { const y = keep && $('#sheet').classList.contains('on') ? $('#sheet').scrollTop : 0; $('#sheet').innerHTML = html; $('#sheet').scrollTop = y; $('#sheet').classList.add('on'); $('#veil').classList.add('on'); }
-function closeSheet() { made = null; $('#sheet').classList.remove('on'); $('#veil').classList.remove('on'); if (updateDue) setTimeout(() => { if (!busy()) location.reload(); }, 1500); }
+function closeSheet() { made = null; draft = null; $('#sheet').classList.remove('on'); $('#veil').classList.remove('on'); if (updateDue) setTimeout(() => { if (!busy()) location.reload(); }, 1500); }
 
 let swReg = null, updateDue = false;
 // Never reload over something half typed.
@@ -349,7 +365,7 @@ function renderToday() {
   <div class="card"><div class="sum">${ring(had.kcal, goal?.kcal)}<div>${macroBars(had, goal)}</div></div>${split(had)}
   ${had.missing.length ? `<p class="small hot" style="margin-top:8px">No macros yet for ${esc(C.listWords(had.missing))}.</p>` : ''}
   ${goal ? '' : '<p class="small mute" style="margin-top:10px"><a href="#settings">Set your daily targets</a> to see how you\'re tracking.</p>'}</div>
-  <div class="two"><a class="btn main" href="#cook">Ate a meal</a><button class="btn" data-a="foodpick">Ate something else</button></div>
+  <div class="two"><a class="btn main" href="#cook">Log a meal</a><button class="btn" data-a="foodpick">Log other food</button></div>
   ${ready.length ? `<h3>Cooked and ready</h3><div class="list">${ready.map((b) => `<div class="line"><div class="grow" data-a="batch" data-v="${esc(b.id)}" style="cursor:pointer"><b>${esc(b.name)}</b><div class="small mute num">${serveWord(b.left)} left${b.per ? ` · ${R(b.per.kcal)} kcal · ${R(b.per.p)}g protein each` : ''}</div>${withoutText(b)}</div><button class="btn" style="min-height:38px" data-a="eatb" data-v="${esc(b.id)}">Ate one</button></div>`).join('')}</div>` : ''}
   ${quickRows(eaten, ready)}
   <h3>Eaten ${isToday ? 'today' : `on ${dayName(day).toLowerCase() === 'yesterday' ? 'yesterday' : dayName(day)}`}</h3>
@@ -415,8 +431,8 @@ function cookList() {
   return chips + list;
 }
 function renderCook() {
-  if (!recipes.length) { app.innerHTML = `<div class="head"><h1>Cook</h1>${gear}</div><div class="empty"><h2>No meals yet</h2><p style="margin:8px 0 16px">Load your meals with your code, or import a recipe file. They stay on this phone.</p><button class="btn main" data-a="mine">Load my meals</button><p style="margin-top:10px"><button class="link" data-a="import">Import a recipe file</button></p></div>`; return; }
-  app.innerHTML = `<div class="head"><h1>Cook</h1>${gear}</div><input type="search" id="cookq" placeholder="Search meals" value="${esc(cookQ)}" autocomplete="off"><div id="clist">${cookList()}</div>`;
+  if (!recipes.length) { app.innerHTML = `<div class="head"><h1>Cook</h1>${gear}</div><div class="empty"><h2>No meals yet</h2><p style="margin:8px 0 16px">Load your meals with your code, or import a recipe file. They stay on this phone.</p><button class="btn main" data-a="newmeal">+ New meal</button><p style="margin-top:10px"><button class="link" data-a="mine">Load my meals</button> · <button class="link" data-a="import">Import a recipe file</button></p></div>`; return; }
+  app.innerHTML = `<div class="head"><h1>Cook</h1><div class="headbtns"><button class="btn main" data-a="newmeal">+ New meal</button>${gear}</div></div><input type="search" id="cookq" placeholder="Search meals" value="${esc(cookQ)}" autocomplete="off"><div id="clist">${cookList()}</div>`;
 }
 function recipeSheet(id, keep) {
   const r = byId(id);
@@ -437,6 +453,7 @@ function recipeSheet(id, keep) {
   ${lack.length ? `<button class="btn wide" style="margin-top:10px" data-a="lackshop" data-v="${esc(id)}">Add ${lack.length} missing to shop list</button>` : ''}
   ${top.length > 1 ? `<h3>Where a serve's calories come from</h3><div class="card" style="padding:10px 14px">${hbars(top, (n) => `${R(n)} kcal`)}<p class="small mute" style="margin-top:6px">Worked out from the ingredients, so it can differ a little from the recipe's total.</p></div>` : ''}
   <label class="card switch" style="margin-top:14px"><span><b>Regular meal</b><span class="small mute" style="display:block">Its ingredients go on every shop list.</span></span><input type="checkbox" data-reg="${esc(id)}" ${r.weekly ? 'checked' : ''}></label>
+  ${r.own ? `<button class="btn wide" style="margin-top:10px" data-a="editmeal" data-v="${esc(id)}">Edit meal</button>` : ''}
   ${r.steps?.length ? `<details class="more"><summary>Method</summary><ol class="steps">${r.steps.map((s, i) => `<li><span class="n">${i + 1}</span><span>${esc(s)}</span></li>`).join('')}</ol></details>` : ''}
   <button class="btn quiet wide" data-a="close">Close</button>`, keep);
 }
@@ -487,6 +504,49 @@ function macroSheet(id) {
   <button class="btn main wide" style="margin-top:16px" data-a="macrosave" data-v="${esc(id)}">Save</button><button class="btn quiet wide" data-a="close">Cancel</button>`);
 }
 
+// ---------- Your own meals: ingredient rows from your list, macros worked out as you type
+let draft = null;
+const blankRow = () => ({ name: '', q: '', unit: 'g' });
+function syncDraft() {
+  if (!draft || !$('#b-name')) return;
+  draft.name = $('#b-name').value; draft.servings = $('#b-serv').value; draft.steps = $('#b-steps').value; draft.weekly = $('#b-reg').checked;
+  draft.rows = [...document.querySelectorAll('.brow')].map((row) => ({ name: row.querySelector('[data-br="name"]').value, q: row.querySelector('[data-br="q"]').value, unit: row.querySelector('[data-br="unit"]').value }));
+  for (const k of ['kcal', 'p', 'c', 'f']) draft.macros[k] = $(`#b-${k}`).value;
+}
+function draftPreview() {
+  let out;
+  try { out = C.buildRecipe({ ...draft, rows: draft.rows.filter((r) => r.name.trim()) }, rows); } catch { return '<p class="small mute">Add ingredients and their amounts to see the macros.</p>'; }
+  const r = out.recipe, per = { kcal: r.kcal, p: r.p, c: r.c, f: r.f };
+  return `${r.noMacros ? '<p class="small hot">None of these are in your list yet, so there are no macros. Type them below, or add the items in Pantry first.</p>' : `<b>One serve: ${R(per.kcal)} kcal</b><span class="small mute"> · ${out.fromIngredients ? 'from the ingredients' : 'your numbers'}</span>${mealBars(per)}${split(per)}`}
+  ${out.unknown.length && !r.noMacros && out.fromIngredients ? `<p class="small hot" style="margin-top:8px">Not counted: ${esc(C.listWords(out.unknown))}. Pick from the suggestions, or add ${out.unknown.length === 1 ? 'it' : 'them'} in Pantry with the label's macros.</p>` : ''}`;
+}
+function builderSheet(keep) {
+  const known = (n) => !n.trim() || !!byName(n);
+  sheet(`<h2>${draft.id ? 'Edit meal' : 'New meal'}</h2>
+  <label class="field"><span>Name</span><input id="b-name" value="${esc(draft.name)}" placeholder="e.g. Chicken burrito bowl"></label>
+  <label class="field"><span>Makes how many serves</span><input id="b-serv" inputmode="numeric" value="${esc(draft.servings)}"></label>
+  <h3>Ingredients for the whole recipe</h3>
+  <div class="list">${draft.rows.map((r, i) => `<div class="brow"><input class="nm" data-br="name" list="ing-list" value="${esc(r.name)}" placeholder="Start typing, e.g. chicken" autocomplete="off" aria-label="Ingredient ${i + 1}"><input data-br="q" inputmode="decimal" value="${esc(r.q)}" placeholder="Amount" aria-label="Amount"><select data-br="unit" aria-label="Unit">${C.MEASURES.map(([u, n]) => `<option value="${u}" ${u === r.unit ? 'selected' : ''}>${n}</option>`).join('')}</select><button data-a="browoff" data-v="${i}" aria-label="Remove ingredient">×</button>${known(r.name) ? '' : '<div class="uk">Not in your list, so its macros aren\'t counted</div>'}</div>`).join('')}</div>${ingList()}
+  <button class="btn wide" style="margin-top:8px" data-a="browadd">+ Add ingredient</button>
+  <h3>Macros per serve</h3><div class="card" id="b-preview">${draftPreview()}</div>
+  <details class="more" ${['kcal', 'p', 'c', 'f'].some((k) => draft.macros[k] !== '' && draft.macros[k] != null) ? 'open' : ''}><summary>Use the numbers from a label instead</summary>
+  <div class="grid2">${[['kcal', 'Calories'], ['p', 'Protein (g)'], ['c', 'Carbs (g)'], ['f', 'Fat (g)']].map(([k, n]) => `<label class="field"><span>${n}</span><input id="b-${k}" inputmode="decimal" value="${esc(draft.macros[k] ?? '')}" placeholder="Auto"></label>`).join('')}</div><p class="small mute" style="margin-top:6px">Leave blank to work them out from the ingredients.</p></details>
+  <label class="field"><span>Method (optional, one step per line)</span><textarea id="b-steps" rows="4">${esc(draft.steps)}</textarea></label>
+  <label class="card switch" style="margin-top:12px"><span><b>Regular meal</b><span class="small mute" style="display:block">Its ingredients go on every shop list.</span></span><input type="checkbox" id="b-reg" ${draft.weekly ? 'checked' : ''}></label>
+  <button class="btn main wide" style="margin-top:16px" data-a="bsave">Save meal</button>
+  ${draft.id ? '<button class="btn wide danger" style="margin-top:8px" data-a="bdel">Delete meal</button>' : ''}
+  <button class="btn quiet wide" data-a="close">Cancel</button>`, keep);
+}
+function saveBuilt() {
+  syncDraft();
+  let out;
+  try { out = C.buildRecipe(draft, rows); } catch (err) { toast(err.message); return; }
+  const r = out.recipe, old = draft.id ? byId(draft.id) : null;
+  recipes = old ? recipes.map((x) => (x === old ? r : x)) : [...recipes, r];
+  if (!save(KR, recipes)) return;
+  draft = null; closeSheet(); cookFilter = 'all'; render(); recipeSheet(r.id); toast(old ? 'Meal saved' : 'Meal added');
+}
+
 // ---------- Pantry
 const leftText = (n) => (n == null ? '' : n < 0 ? 'past its date' : n === 0 ? 'use today' : n === 1 ? 'use by tomorrow' : `${n} days left`);
 let pfilter = 'all';
@@ -511,7 +571,7 @@ function renderPantry() {
   };
   const recent = (st.waste || []).filter((x) => x.day >= monthStart()).slice(-5).reverse();
   app.innerHTML = `<div class="head"><h1>Pantry</h1>${gear}</div>
-  <div class="tiles"><button class="tile" data-a="pfilter" data-v="all"><b>${stocked.length}</b><span>in stock</span></button><button class="tile ${soon.length ? 'hotb' : ''}" data-a="pfilter" data-v="soon"><b>${soon.length}</b><span>use soon</span></button><button class="tile ${low.size ? 'hotb' : ''}" data-a="pfilter" data-v="low"><b>${low.size}</b><span>running low</span></button><div class="tile"><b>${w.cost >= 1 ? `$${R(w.cost)}` : `$${w.cost.toFixed(2)}`}</b><span>wasted this month</span></div></div>
+  <div class="tiles"><button class="tile" data-a="pfilter" data-v="all"><b>${stocked.length}</b><span>in stock</span></button><button class="tile ${soon.length ? 'hotb' : ''}" data-a="pfilter" data-v="soon"><b>${soon.length}</b><span>use soon</span></button><button class="tile ${low.size ? 'hotb' : ''}" data-a="pfilter" data-v="low"><b>${low.size}</b><span>low</span></button><div class="tile"><b>${w.cost >= 1 ? `$${R(w.cost)}` : `$${w.cost.toFixed(2)}`}</b><span>wasted (month)</span></div></div>
   <button class="btn main wide" style="margin-top:12px" data-a="padd">Add to pantry</button>
   ${pfilter !== 'all' ? `<p class="small" style="margin:14px 2px 0">Showing ${pfilter === 'soon' ? 'things to use soon' : 'things running low'} · <button class="link" data-a="pfilter" data-v="all">Show everything</button></p>` : ''}
   ${Object.entries(groups).sort(([a], [b]) => C.AISLES.indexOf(a) - C.AISLES.indexOf(b)).map(([a, xs]) => `<h3>${esc(a)}</h3><div class="list">${xs.map(row).join('')}</div>`).join('')}
@@ -531,7 +591,7 @@ function itemSheet(id, keep) {
   ${hasMacros ? `<h3>Macros per 100 g</h3><div class="card"><div class="small num">${macroLine(per100)}</div>${split(per100)}${all ? `<p class="small mute num" style="margin-top:10px">All you have: ${macroLine(all)}</p>` : ''}</div>` : ''}
   <h3>Details</h3><div class="card" style="padding-top:2px">
   <label class="field"><span>Amount at home</span><div class="unitrow"><input id="pi-g" inputmode="decimal" value="${show(e.g)}" data-was="${show(e.g)}" placeholder="Not sure"><select id="pi-unit">${UNITS(ing).map(([v, n]) => `<option value="${v}" ${v === unit ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></div></label>
-  <div class="grid2"><label class="field"><span>Use by</span><input id="pi-use" type="date" value="${esc(e.useBy || C.defaultUseBy(ing, today()))}"></label><label class="field"><span>Keep at least</span><input id="pi-min" inputmode="decimal" value="${show(e.min)}" data-was="${show(e.min)}" placeholder="Optional"></label></div>
+  <label class="field"><span>Use by</span><input id="pi-use" type="date" value="${esc(e.useBy || C.defaultUseBy(ing, today()))}"></label><label class="field"><span>Always keep at least (same unit, optional)</span><input id="pi-min" inputmode="decimal" value="${show(e.min)}" data-was="${show(e.min)}" placeholder="e.g. a minimum for staples"></label>
   <button class="btn wide" style="margin-top:12px" data-a="psave" data-v="${esc(id)}">Save details</button></div>
   <h3>Price</h3><div class="card" style="padding:10px 14px"><div class="row"><div class="grow small">${pr ? `${C.aud(pr.price)} for ${esc(C.amountLabel(pr.amount, pr.unit))} · <span class="mute">${esc(C.unitPrice(pr, ing) || '')}</span>` : '<span class="mute">No price yet</span>'}</div><button class="link" data-a="price" data-v="${esc(id)}">${pr ? 'Change' : 'Add price'}</button></div></div>
   <div class="two"><button class="btn" data-a="toshop" data-v="${esc(id)}">${st.extra.includes(id) ? 'On shop list ✓' : 'Add to shop list'}</button><button class="btn danger" data-a="premove" data-v="${esc(id)}">Remove</button></div>
@@ -741,6 +801,12 @@ const A = {
     r.ownMacros = true; delete r.noMacros; save(KR, recipes); render(); recipeSheet(r.id); toast('Saved');
   },
   lackshop: (e) => { const r = byId(e.dataset.v); for (const x of C.canCook(r, adj(r.id), cat, st.pantry).items) if (x.state !== 'ok') addTo('extra', x.ingredient.id); persist(); toast('Added to shop list'); },
+  newmeal: () => { draft = { name: '', servings: 1, rows: [blankRow(), blankRow(), blankRow()], macros: { kcal: '', p: '', c: '', f: '' }, steps: '', weekly: false }; builderSheet(); },
+  editmeal: (e) => { const r = byId(e.dataset.v); draft = C.draftFrom(r, cat); draft.rows.push(blankRow()); builderSheet(); },
+  browadd: () => { syncDraft(); draft.rows.push(blankRow()); builderSheet(true); document.querySelectorAll('.brow [data-br="name"]')[draft.rows.length - 1]?.focus(); },
+  browoff: (e) => { syncDraft(); draft.rows.splice(+e.dataset.v, 1); if (!draft.rows.length) draft.rows.push(blankRow()); builderSheet(true); },
+  bsave: saveBuilt,
+  bdel: (e) => { if (!e.dataset.sure) { e.dataset.sure = '1'; e.textContent = 'Tap again to delete'; return; } recipes = recipes.filter((r) => r.id !== draft.id); save(KR, recipes); draft = null; closeSheet(); render(); toast('Meal deleted'); },
   padd: addSheet,
   paddgo: saveAdd,
   pfilter: (e) => { pfilter = e.dataset.v; render(); },
@@ -791,11 +857,16 @@ document.addEventListener('click', (ev) => {
 document.addEventListener('input', (ev) => {
   const t = ev.target;
   if (t.id === 'cookq') { cookQ = t.value; $('#clist').innerHTML = cookList(); }
+  if (draft && t.closest('#sheet') && (t.dataset.br || t.id?.startsWith('b-'))) {
+    syncDraft(); $('#b-preview').innerHTML = draftPreview();
+    if (t.dataset.br === 'name') { const row = t.closest('.brow'), bad = t.value.trim() && !byName(t.value); let uk = row.querySelector('.uk'); if (bad && !uk) row.insertAdjacentHTML('beforeend', '<div class="uk">Not in your list, so its macros aren\'t counted</div>'); else if (!bad && uk) uk.remove(); }
+  }
   if (t.id === 'pa-name') { const known = !!byName(t.value) || !t.value.trim(); $('#pa-new').hidden = known; }
 });
 document.addEventListener('change', (ev) => {
   const t = ev.target;
   if (t.dataset.t) { const v = num(t.value); if (Number.isFinite(v) && v > 0) { st.target[t.dataset.t] = v; persist(); } else t.value = st.target[t.dataset.t]; }
+  if (draft && t.dataset.br === 'unit') { syncDraft(); $('#b-preview').innerHTML = draftPreview(); }
   if (t.dataset.reg) { const r = byId(t.dataset.reg); if (r) { r.weekly = t.checked; save(KR, recipes); render(); toast(t.checked ? 'On every shop list' : 'Off the shop list'); } }
 });
 window.__meals = { st, get recipes() { return recipes; } };

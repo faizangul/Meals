@@ -1,4 +1,4 @@
-const CACHE = 'meals-v14';
+const CACHE = 'meals-v15';
 const FILES = ['./', 'index.html', 'core.js', 'data/ingredients.json', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png'];
 // Right after a release the host can still hand out some old files. If they don't all belong to this version,
 // installing fails, the phone keeps its working version, and the next check tries again.
