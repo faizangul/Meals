@@ -350,11 +350,30 @@ function renderToday() {
   ${had.missing.length ? `<p class="small hot" style="margin-top:8px">No macros yet for ${esc(C.listWords(had.missing))}.</p>` : ''}
   ${goal ? '' : '<p class="small mute" style="margin-top:10px"><a href="#settings">Set your daily targets</a> to see how you\'re tracking.</p>'}</div>
   <div class="two"><a class="btn main" href="#cook">Ate a meal</a><button class="btn" data-a="foodpick">Ate something else</button></div>
-  ${ready.length ? `<h3>Cooked and ready</h3><div class="list">${ready.map((b) => `<div class="line"><div class="grow"><b>${esc(b.name)}</b><div class="small mute num">${serveWord(b.left)} left${b.per ? ` · ${R(b.per.kcal)} kcal · ${R(b.per.p)}g protein each` : ''}</div>${withoutText(b)}</div><button class="btn" style="min-height:38px" data-a="eatb" data-v="${esc(b.id)}">Ate one</button></div>`).join('')}</div>` : ''}
+  ${ready.length ? `<h3>Cooked and ready</h3><div class="list">${ready.map((b) => `<div class="line"><div class="grow" data-a="batch" data-v="${esc(b.id)}" style="cursor:pointer"><b>${esc(b.name)}</b><div class="small mute num">${serveWord(b.left)} left${b.per ? ` · ${R(b.per.kcal)} kcal · ${R(b.per.p)}g protein each` : ''}</div>${withoutText(b)}</div><button class="btn" style="min-height:38px" data-a="eatb" data-v="${esc(b.id)}">Ate one</button></div>`).join('')}</div>` : ''}
+  ${quickRows(eaten, ready)}
   <h3>Eaten ${isToday ? 'today' : `on ${dayName(day).toLowerCase() === 'yesterday' ? 'yesterday' : dayName(day)}`}</h3>
   <div class="list">${eaten.length ? eaten.map((x) => `<button class="line" data-a="entry" data-v="${esc(x.id)}"><div class="grow"><b>${esc(x.name)}</b><div class="small mute num">${x.per ? `${R(x.per.kcal * x.serves)} kcal · ${R(x.per.p * x.serves)}g protein` : '<span class="hot">No macros</span>'}${x.food ? ` · ${esc(amountOf(cat.get(x.food), x.g))}` : x.serves !== 1 ? ` · ${serveWord(x.serves)}` : ''}</div>${withoutText(x)}</div><span class="chev" aria-hidden="true">›</span></button>`).join('') : '<p class="also">Nothing logged yet.</p>'}</div>
   ${soon.length ? `<a class="note" href="#pantry" style="display:block;color:inherit;margin-top:14px"><b class="hot">Use soon:</b> ${esc(C.listWords(soon.map((x) => x.ingredient.name)))}</a>` : ''}
   <h3>Last 7 days</h3><div class="card">${weekChart(week, goal?.kcal)}${avg ? `<p class="small num" style="margin-top:10px"><b>Daily average</b> (${logged.length} ${plural('day', logged.length)} logged)<br><span class="mute">${macroLine(avg)}</span></p>` : ''}</div>`;
+}
+// Regular meals one tap away. Anything missing from the pantry opens the untick sheet first.
+function quickRows(eaten, ready) {
+  const cooked = new Set(ready.map((b) => b.meal));
+  const xs = recipes.filter((r) => r.weekly && !cooked.has(r.id));
+  if (!xs.length) return '';
+  const had = new Set(eaten.map((x) => x.meal));
+  return `<h3>Your regular meals</h3><div class="list">${xs.map((r) => { const per = perOf(r), miss = C.missingIdx(C.canCook(r, adj(r.id), cat, st.pantry)).length; return `<div class="line"><div class="grow" data-a="recipe" data-v="${esc(r.id)}" style="cursor:pointer"><b>${esc(r.name)}</b><div class="small mute num">${per ? `${R(per.kcal)} kcal · ${R(per.p)}g protein` : '<span class="hot">No macros yet</span>'}${had.has(r.id) ? ' · <span style="color:var(--accent)">had ✓</span>' : ''}${miss ? ` · <span class="hot">${miss} missing</span>` : ''}</div></div><button class="btn" style="min-height:38px" data-a="quick" data-v="${esc(r.id)}">Ate it</button></div>`; }).join('')}</div>`;
+}
+function batchSheet(id) {
+  const b = st.batches.find((x) => x.id === id);
+  if (!b) return;
+  sheet(`<h2>${esc(b.name)}</h2><p class="small mute" style="margin-top:3px">Cooked ${dayName(b.day).toLowerCase() === 'today' ? 'today' : `${dayName(b.day)}, ${dayMonth(b.day)}`} · ${serveWord(b.left)} of ${serveWord(b.serves)} left</p>${withoutText(b)}
+  ${b.per ? `<div class="card" style="margin-top:12px"><b>One serve: ${R(b.per.kcal)} kcal</b>${mealBars(b.per)}${split(b.per)}</div>` : ''}
+  <button class="btn main wide" style="margin-top:16px" data-a="eatb" data-v="${esc(b.id)}">Ate one</button>
+  <button class="btn wide" style="margin-top:8px" data-a="bgone" data-v="${esc(b.id)}">The rest is gone</button>
+  <button class="btn wide danger" style="margin-top:8px" data-a="uncook" data-v="${esc(b.id)}">Undo cooking (put it back in the pantry)</button>
+  <button class="btn quiet wide" data-a="close">Close</button>`);
 }
 function entrySheet(id) {
   const x = st.log.find((e) => e.id === id);
@@ -559,7 +578,7 @@ function takeOff(id, kind) {
   const ing = cat.get(id), raw = num($('#to-g').value);
   if (!(raw > 0)) { toast('Type how much'); $('#to-g').focus(); return; }
   const g = Math.round(toG(raw, $('#to-unit').value, ing) * 100) / 100;
-  if (kind === 'eat') { const res = C.eatFood(st, ing, g, { id: newId(), day: today() }); Object.assign(st, { pantry: res.pantry, log: res.log }); toast(`Logged ${R(res.entry.per.kcal)} kcal on Today`); }
+  if (kind === 'eat') { const res = C.eatFood(st, ing, g, { id: newId(), day: theDay() }); Object.assign(st, { pantry: res.pantry, log: res.log }); toast(`Logged ${R(res.entry.per.kcal)} kcal on ${dayName(theDay())}`); }
   else { const res = C.wasteFood(st, ing, g, st.prices, { id: newId(), day: today() }); Object.assign(st, { pantry: res.pantry, waste: res.waste }); toast(res.entry.cost == null ? 'Counted as thrown out' : `Thrown out: ${C.aud(res.entry.cost)}`); }
   persist(); render(); itemSheet(id, true);
 }
@@ -690,7 +709,16 @@ const A = {
   daynext: () => { const d = C.addDays(theDay(), 1); viewDay = d >= today() ? null : d; render(); },
   entry: (e) => entrySheet(e.dataset.v),
   uneat: (e) => { Object.assign(st, C.undoMade(st, 'eat', e.dataset.v)); persist(); closeSheet(); render(); toast('Removed'); },
-  eatb: (e) => { const b = st.batches.find((x) => x.id === e.dataset.v); if (b) { eatBatch(b); render(); } },
+  eatb: (e) => { const b = st.batches.find((x) => x.id === e.dataset.v); if (b) { eatBatch(b); closeSheet(); render(); } },
+  batch: (e) => batchSheet(e.dataset.v),
+  bgone: (e) => { st.batches = st.batches.map((b) => (b.id === e.dataset.v ? { ...b, left: 0 } : b)); persist(); closeSheet(); render(); toast('Cleared'); },
+  uncook: (e) => { Object.assign(st, C.undoMade(st, 'cook', e.dataset.v)); persist(); closeSheet(); render(); toast('Undone. Ingredients are back in the pantry'); },
+  quick: (e) => {
+    const r = byId(e.dataset.v), k = C.canCook(r, adj(r.id), cat, st.pantry);
+    if (C.missingIdx(k).length) { startMade('eat', r.id); return; }
+    const res = C.saveMade(st, { kind: 'eat', id: newId(), day: theDay() }, r, adj(r.id), C.madeWithout(r, [], 1), cat);
+    Object.assign(st, { pantry: res.pantry, log: res.log }); persist(); render(); toast(`Logged ${r.name}`);
+  },
   eatbfor: (e) => { const b = C.readyBatches(st.batches, e.dataset.v)[0]; if (!b) return; eatBatch(b); closeSheet(); location.hash = '#today'; render(); },
   foodpick: foodPick,
   fxgo: () => {
