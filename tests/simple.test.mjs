@@ -151,3 +151,49 @@ test('the list splits by store with subtotals, unassigned last, and store names 
   assert.equal(C.storeName('harris farm', {}), 'Harris Farm');
   assert.equal(C.storeName('IGA', {}), 'IGA');
 });
+
+test('unknown rows in a new meal become own ingredients the meal points at', () => {
+  const draft = { name: 'Bowl', servings: 1, rows: [{ name: 'Chicken breast', q: 200, unit: 'g' }, { name: 'Gochujang  paste', q: 1, unit: 'tbsp' }, { name: 'gochujang paste', q: 1, unit: 'tsp' }, { name: '' }] };
+  const fresh = C.newIngredientsFor(draft, ingredients, 5);
+  assert.deepEqual(fresh.map((x) => [x.name, x.own, x.kcal]), [['Gochujang paste', true, 0]]);
+  const rows = C.withOwn(fresh, ingredients);
+  const { recipe, unknown } = C.buildRecipe(draft, rows);
+  assert.deepEqual(unknown, []);
+  assert.equal(recipe.items[1].ing, fresh[0].id);
+  assert.equal(recipe.items[2].ing, fresh[0].id);
+});
+
+test('editing an ingredient changes its macros everywhere, and a built-in becomes your copy under the same id', () => {
+  const rice = cat.get('rice_dry');
+  const custom = C.editIngredient([], ingredients, 'rice_dry', { name: rice.name, aisle: 'Pantry', kcal: '350', p: '8', c: '78', f: '' });
+  assert.equal(custom.length, 1);
+  assert.equal(custom[0].id, 'rice_dry');
+  assert.equal(custom[0].pack, rice.pack);
+  const rows = C.withOwn(custom, ingredients);
+  assert.equal(rows.filter((x) => x.id === 'rice_dry').length, 1);
+  const c2 = C.indexCatalogue(rows);
+  assert.equal(c2.get('rice_dry').kcal, 350);
+  assert.equal(c2.get('rice_dry').f, 0);
+  // Editing again replaces, doesn't stack.
+  const again = C.editIngredient(custom, rows, 'rice_dry', { kcal: 360, p: 8, c: 78, f: 1, aisle: 'Nope' });
+  assert.equal(again.length, 1);
+  assert.equal(again[0].aisle, 'Pantry');
+  const own = C.makeIngredient({ name: 'Paste' }, 'own-x-1');
+  const ed = C.editIngredient([own], C.withOwn([own], ingredients), 'own-x-1', { name: 'Chilli paste', kcal: 120, each: '15' });
+  assert.equal(ed[0].name, 'Chilli paste');
+  assert.equal(ed[0].pack, 15);
+  assert.ok(new RegExp(ed[0].rx).test('chilli paste'));
+  assert.equal(C.hasMacros(ed[0]), true);
+  assert.equal(C.hasMacros(own), false);
+});
+
+test("the page's own script parses, so a typo can't blank the app on the phone", async () => {
+  const { execFileSync } = await import('node:child_process');
+  const { writeFileSync, mkdtempSync } = await import('node:fs');
+  const { tmpdir } = await import('node:os');
+  const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  const code = html.split('<script type="module">')[1].split('</script>')[0];
+  const file = `${mkdtempSync(`${tmpdir()}/meals-`)}/page.mjs`;
+  writeFileSync(file, code);
+  execFileSync(process.execPath, ['--check', file]);
+});

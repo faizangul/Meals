@@ -1,7 +1,7 @@
 // Meals: all the sums and decisions, with no screen code, so they can be tested.
 
 // Raised with BUILD in index.html and CACHE in sw.js, which checks that all three match before switching over.
-export const VERSION = 17;
+export const VERSION = 18;
 
 // How long a rating keeps a recipe out of the rotation, in days.
 export const REPEAT_DAYS = { 5: 7, 4: 14, 3: 30, 2: 75, 1: Infinity };
@@ -648,7 +648,29 @@ export function makeIngredient(input, id) {
   };
 }
 // Yours come first, so a recipe line like "tofu" finds your tofu.
-export const withOwn = (own, base) => [...(own || []), ...base];
+// An own entry with a built-in's id is your edited version of it, and replaces it.
+export const withOwn = (own, base) => { const mine = own || []; const ids = new Set(mine.map((x) => x.id)); return [...mine, ...base.filter((b) => !ids.has(b.id))]; };
+
+// Changes what an ingredient is: name, section, macros per 100 g, piece weight. A built-in one becomes
+// your own copy under the same id, so recipes, pantry, prices and stores that point at it keep working.
+export function editIngredient(custom, rows, id, input) {
+  const cur = rows.find((x) => x.id === id);
+  if (!cur) throw new Error('Unknown item');
+  const num = (v, was) => { if (v === '' || v == null) return was ?? 0; const n = parseFloat(v); return Number.isFinite(n) && n >= 0 ? n : was ?? 0; };
+  const name = String(input.name ?? cur.name).trim().replace(/\s+/g, ' ') || cur.name;
+  const each = input.each === undefined ? cur.each : num(input.each, null) || null;
+  const next = {
+    ...cur, own: true, name,
+    aisle: AISLES.includes(input.aisle) ? input.aisle : cur.aisle,
+    kcal: num(input.kcal, 0), p: num(input.p, 0), c: num(input.c, 0), f: num(input.f, 0), each,
+  };
+  if (!cur.own || name !== cur.name) next.rx = cur.own ? escapeRx(name.toLowerCase()) : `${cur.rx}|${escapeRx(name.toLowerCase())}`;
+  // A made-up item's pack follows its piece weight; a built-in keeps its usual pack.
+  if (cur.id.startsWith('own-') && (cur.pack === 100 || cur.pack === cur.each)) Object.assign(next, { pack: each || 100, packLabel: each ? '1 piece' : '100 g' });
+  const list = (custom || []).filter((x) => x.id !== id);
+  return [next, ...list];
+}
+export const hasMacros = (ing) => !!(ing && (ing.kcal || ing.p || ing.c || ing.f));
 
 // A recipe file can also carry own ingredients, prices and stock to ask about.
 // Only fills gaps: prices, amounts and ingredients already on the device stay as they are.
@@ -854,6 +876,19 @@ export function measureG(q, unit, ing) {
 }
 // draft = { id?, name, servings, rows: [{ name, q, unit }], macros?: { kcal, p, c, f } per serve, steps: string, weekly }
 // Macros come from the ingredients unless the person typed their own. Rows the app doesn't know are kept but not counted.
+// Rows the app doesn't know become your own ingredients (no macros yet), so they can live in the pantry.
+export function newIngredientsFor(draft, rows, now = Date.now()) {
+  const seen = new Set();
+  const out = [];
+  (draft.rows || []).forEach((r, i) => {
+    const label = String(r.name || '').trim().replace(/\s+/g, ' ');
+    const key = label.toLowerCase();
+    if (!label || seen.has(key) || rows.some((x) => x.id !== 'water' && x.name.toLowerCase() === key)) return;
+    seen.add(key);
+    out.push(makeIngredient({ name: label, aisle: 'Pantry' }, `own-${now.toString(36)}-${i}`));
+  });
+  return out;
+}
 export function buildRecipe(draft, rows, now = Date.now()) {
   const name = String(draft.name || '').trim();
   if (!name) throw new Error('Give the meal a name');
@@ -862,7 +897,7 @@ export function buildRecipe(draft, rows, now = Date.now()) {
   const unknown = [];
   const sum = { kcal: 0, p: 0, c: 0, f: 0 };
   for (const r of draft.rows || []) {
-    const label = String(r.name || '').trim();
+    const label = String(r.name || '').trim().replace(/\s+/g, ' ');
     if (!label) continue;
     const ing = rows.find((x) => x.id !== 'water' && x.name.toLowerCase() === label.toLowerCase()) || null;
     const q = parseFloat(r.q);
@@ -889,7 +924,7 @@ export function draftFrom(recipe, cat) {
   return {
     id: recipe.id, name: recipe.name, servings: recipe.servings || 1, weekly: !!recipe.weekly, fresh: recipe.fresh,
     rows: recipe.items.map((it) => {
-      const name = it.label || (it.ing && cat.get(it.ing)?.name) || it.name || it.text;
+      const name = (it.ing && cat.get(it.ing)?.name) || it.label || it.name || it.text; // the item's current name, in case it was renamed
       if (MEASURES.some(([u]) => u === it.unit)) return { name, q: it.q ?? '', unit: it.unit };
       return { name, q: it.g > 0 ? it.g : '', unit: 'g' }; // book measures like "1 cup" come back as grams
     }),
