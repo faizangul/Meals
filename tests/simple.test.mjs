@@ -1,0 +1,103 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import * as C from '../core.js';
+
+const { ingredients } = JSON.parse(readFileSync(new URL('../data/ingredients.json', import.meta.url), 'utf8'));
+const cat = C.indexCatalogue(ingredients);
+const DAY = '2026-12-07';
+const item = (ing, g, extra = {}) => ({ text: ing, name: ing, ing, q: g, unit: 'g', g, optional: false, ...extra });
+const salt = ingredients.find((x) => x.staple && !x.free).id;
+const stew = { id: 'stew', name: 'Stew', servings: 4, kcal: 500, p: 40, c: 50, f: 10, items: [item('chicken_breast', 600), item('rice_dry', 400), item('spinach', 100), item('oats', 50, { optional: true }), item(salt, 2)] };
+
+test('can cook when everything counted is there, ignoring staples and optional lines', () => {
+  const c = C.canCook(stew, {}, cat, { chicken_breast: { g: 600 }, rice_dry: { g: 1000 }, spinach: { g: null } });
+  assert.equal(c.ok, true);
+  assert.equal(c.serves, 4);
+  assert.deepEqual(c.items.map((x) => x.ingredient.id), ['chicken_breast', 'rice_dry', 'spinach']);
+});
+
+test('missing and short ingredients are named, with how many serves the pantry covers', () => {
+  const c = C.canCook(stew, {}, cat, { chicken_breast: { g: 300 }, rice_dry: { g: 1000 } });
+  assert.equal(c.ok, false);
+  assert.deepEqual(c.missing, [cat.get('spinach').name]);
+  assert.deepEqual(c.short, [cat.get('chicken_breast').name]);
+  assert.equal(c.serves, 0);
+  assert.deepEqual(C.missingIdx(c), [2]);
+  const half = C.canCook(stew, {}, cat, { chicken_breast: { g: 300 }, rice_dry: { g: 1000 }, spinach: { g: 100 } });
+  assert.equal(half.serves, 2);
+});
+
+test('a meal with no ingredient list (macros typed in) can always be had', () => {
+  const c = C.canCook({ id: 'x', name: 'Ready meal', servings: 1, kcal: 400, p: 40, c: 30, f: 10, items: [] }, {}, cat, {});
+  assert.equal(c.ok, true);
+  assert.equal(c.serves, 1);
+});
+
+test('eating without an ingredient takes off exactly its macros and is noted', () => {
+  const s0 = { pantry: { chicken_breast: { g: 1000 }, rice_dry: { g: 1000 } }, batches: [], log: [] };
+  const made = C.madeWithout(stew, [2], 1);
+  const s = C.saveMade(s0, { kind: 'eat', id: 'e1', day: DAY }, stew, {}, made, cat, 100);
+  const sp = cat.get('spinach');
+  for (const k of ['kcal', 'p', 'c', 'f']) assert.ok(Math.abs(s.entry.per[k] - Math.max(0, stew[k] - (25 * sp[k]) / 100)) < 1e-9, k);
+  assert.deepEqual(s.entry.without, ['spinach']);
+  assert.equal(s.pantry.chicken_breast.g, 850);
+  assert.equal(s.pantry.rice_dry.g, 900);
+  const plain = C.saveMade(s0, { kind: 'eat', id: 'e2', day: DAY }, stew, {}, C.madeWithout(stew, [], 1), cat, 100);
+  assert.deepEqual(plain.entry.per, { kcal: 500, p: 40, c: 50, f: 10 });
+  assert.equal(plain.entry.without, undefined);
+});
+
+test('a batch cooked without something passes that on to each serve eaten', () => {
+  const s0 = { pantry: {}, batches: [], log: [] };
+  const s1 = C.saveMade(s0, { kind: 'cook', id: 'b1', day: DAY }, stew, {}, C.madeWithout(stew, [2], 4), cat, 100);
+  const s2 = C.eatServe(s1, 'b1', { id: 'e1', day: DAY });
+  assert.deepEqual(s2.log[0].without, ['spinach']);
+  assert.deepEqual(s2.log[0].per, s1.entry.per);
+  assert.equal(s2.batches[0].left, 3);
+});
+
+test('eating some of a pantry item logs its macros and can be undone', () => {
+  const ch = cat.get('chicken_breast');
+  const s = C.eatFood({ pantry: { chicken_breast: { g: 500 } }, batches: [], log: [] }, ch, 200, { id: 'f1', day: DAY }, 100);
+  assert.equal(s.pantry.chicken_breast.g, 300);
+  assert.ok(Math.abs(s.entry.per.p - ch.p * 2) < 1e-9);
+  assert.equal(C.dayEaten(s.log, DAY).count, 1);
+  const back = C.undoMade(s, 'eat', 'f1');
+  assert.equal(back.pantry.chicken_breast.g, 500);
+  assert.equal(back.log.length, 0);
+});
+
+test('throwing out costs the share of the price, never more than is there, and undoes', () => {
+  const ch = cat.get('chicken_breast');
+  const prices = { chicken_breast: { price: 10, amount: 1, unit: 'kg' } };
+  const s = C.wasteFood({ pantry: { chicken_breast: { g: 300 } } }, ch, 500, prices, { id: 'w1', day: DAY });
+  assert.equal(s.pantry.chicken_breast.g, 0);
+  assert.equal(s.entry.g, 300);
+  assert.ok(Math.abs(s.entry.cost - 3) < 1e-9);
+  assert.deepEqual(C.wasteSince(s.waste, '2026-12-01'), { count: 1, cost: 3, unpriced: 0 });
+  assert.equal(C.wasteSince(s.waste, '2026-12-08').count, 0);
+  assert.equal(C.undoWaste(s, 'w1').pantry.chicken_breast.g, 300);
+  const np = C.wasteFood({ pantry: { spinach: { g: 100 } } }, cat.get('spinach'), 50, {}, { id: 'w2', day: DAY });
+  assert.equal(np.entry.cost, null);
+});
+
+test('the next shop buys the regular meals short of the pantry, low staples and added items', () => {
+  const regular = { ...stew, weekly: true };
+  const prices = { chicken_breast: { price: 12, amount: 1, unit: 'kg' }, rice_dry: { price: 2, amount: 1, unit: 'kg' } };
+  const l = C.nextShop([regular, { ...stew, id: 'other' }], {}, cat, prices, { chicken_breast: { g: 100 }, rice_dry: { g: 1000 }, oats: { g: 0, min: 500 } }, ['egg', 'chicken_breast']);
+  const ids = l.buy.map((x) => x.ingredient.id).sort();
+  assert.deepEqual(ids, ['chicken_breast', 'egg', 'oats', salt, 'spinach'].sort());
+  assert.equal(l.total, 12);
+  assert.ok(l.absent.includes(cat.get('egg').name));
+  assert.deepEqual(l.byAisle, [{ aisle: cat.get('chicken_breast').aisle, cost: 12 }]);
+});
+
+test('energy split and a run of days', () => {
+  const e = C.energySplit({ p: 25, c: 50, f: 10 });
+  assert.equal(e.all, 390);
+  assert.ok(Math.abs(e.pp + e.pc + e.pf - 1) < 1e-9);
+  const days = C.daysEaten([{ day: DAY, serves: 1, per: { kcal: 100, p: 1, c: 1, f: 1 } }], DAY, 3);
+  assert.deepEqual(days.map((d) => d.day), ['2026-12-05', '2026-12-06', DAY]);
+  assert.equal(days[2].kcal, 100);
+});

@@ -1,7 +1,7 @@
 // Meals: all the sums and decisions, with no screen code, so they can be tested.
 
 // Raised with BUILD in index.html and CACHE in sw.js, which checks that all three match before switching over.
-export const VERSION = 13;
+export const VERSION = 14;
 
 // How long a rating keeps a recipe out of the rotation, in days.
 export const REPEAT_DAYS = { 5: 7, 4: 14, 3: 30, 2: 75, 1: Infinity };
@@ -510,6 +510,7 @@ export function saveMade(s, { kind, edit, id, day, name }, recipe, adj, made, ca
   const m = madeView(recipe, adj, made, cat);
   const { pantry, took } = settle(s.pantry, prev?.took, made.fromPantry === false ? {} : m.takes, prev ? prev.at : Infinity);
   const entry = { id: prev?.id || id, meal: recipe.id || null, name: name || recipe.name, day, at: prev?.at ?? now, serves: m.serves, per: m.per, took, made };
+  if (made.skipped?.length) entry.without = [...made.skipped];
   if (kind === 'cook') entry.left = prev ? Math.max(0, prev.left + m.serves - prev.serves) : m.serves;
   const out = { ...s, pantry, [key]: prev ? s[key].map((x) => (x === prev ? entry : x)) : [...s[key], entry] };
   // Serves already eaten from this batch take on its corrected macros.
@@ -533,7 +534,7 @@ export function eatServe(s, batchId, { id, day }, now = Date.now()) {
   const b = s.batches.find((x) => x.id === batchId);
   if (!b || !(b.left > 0)) return s;
   const serves = Math.min(1, b.left);
-  return { ...s, batches: s.batches.map((x) => (x === b ? { ...x, left: x.left - serves } : x)), log: [...s.log, { id, batch: b.id, meal: b.meal, name: b.name, day, at: now, serves, per: b.per, took: {} }] };
+  return { ...s, batches: s.batches.map((x) => (x === b ? { ...x, left: x.left - serves } : x)), log: [...s.log, { id, batch: b.id, meal: b.meal, name: b.name, day, at: now, serves, per: b.per, took: {}, ...(b.without ? { without: b.without } : {}) }] };
 }
 // What was really eaten on a day.
 export function dayEaten(log, day) {
@@ -728,4 +729,118 @@ export async function unlockPack(box, code) {
   let plain;
   try { plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: unb64(box.iv) }, key, unb64(box.data)); } catch { throw new Error("That code isn't right"); }
   return JSON.parse(new TextDecoder().decode(plain));
+}
+
+// ---------- v14: the simple app. Pantry, what you can cook, macros, the next shop.
+
+// Things a recipe needs to be bought or kept for. Salt, oil spray, spices, tap water, optional
+// and "to taste" lines don't decide whether a meal can be cooked: nobody counts them.
+const counts = (it) => it.ingredient && !it.optional && !it.ingredient.free && !it.ingredient.staple && it.totalG > 0;
+
+// Can this be cooked from the pantry? serves is how many serves the pantry covers (up to the recipe's).
+// An amount of null means "some, not counted" and is treated as enough.
+export function canCook(recipe, adj, cat, pantry = {}) {
+  const v = viewRecipe(recipe, adj, cat);
+  const items = [];
+  let fit = Infinity;
+  for (const it of v.items) {
+    if (!counts(it)) continue;
+    const e = pantry[it.ingredient.id];
+    const have = !e ? 0 : e.g == null ? Infinity : e.g;
+    const state = have >= it.totalG - 0.05 ? 'ok' : have > 0 ? 'short' : 'missing';
+    fit = Math.min(fit, it.perG > 0 ? have / it.perG : Infinity);
+    items.push({ idx: it.idx, ingredient: it.ingredient, need: it.totalG, have, state });
+  }
+  const missing = items.filter((x) => x.state === 'missing').map((x) => x.ingredient.name);
+  const short = items.filter((x) => x.state === 'short').map((x) => x.ingredient.name);
+  const serves = Math.min(v.servings, Math.floor(fit + 1e-6));
+  return { items, missing, short, serves, of: v.servings, ok: !missing.length && !short.length };
+}
+
+// What was made, leaving some ingredients out. Their macros come off as a difference, everything else stays as the book has it.
+// skip: item indexes left out. Pass it to saveMade.
+export function madeWithout(recipe, skip, serves) {
+  const used = {};
+  const skipped = [];
+  for (const i of skip || []) {
+    const it = recipe.items[i];
+    if (!it) continue;
+    used[i] = 0;
+    skipped.push((it.name || it.text || '').toLowerCase());
+  }
+  return { serves: serves > 0 ? serves : 1, used, extra: [], skipped };
+}
+// The ingredients that start unticked: the ones the pantry doesn't have at all.
+export const missingIdx = (check) => check.items.filter((x) => x.state === 'missing').map((x) => x.idx);
+
+// Macros of an amount of one food.
+export function foodMacros(ing, g) {
+  const out = {};
+  for (const k of MACROS) out[k] = ((ing?.[k] || 0) * g) / 100;
+  return out;
+}
+// Calories from protein, carbs and fat, for the split charts. Rounded like a food label (4, 4, 9).
+export function energySplit(m) {
+  const p = (m?.p || 0) * 4, c = (m?.c || 0) * 4, f = (m?.f || 0) * 9;
+  const all = p + c + f;
+  return { p, c, f, all, pp: all ? p / all : 0, pc: all ? c / all : 0, pf: all ? f / all : 0 };
+}
+
+// Eating some of a pantry item outside a recipe: logged with its macros, taken from the pantry.
+export function eatFood(s, ing, g, { id, day }, now = Date.now()) {
+  const { pantry, took } = settle(s.pantry, {}, { [ing.id]: g });
+  const entry = { id, meal: null, food: ing.id, g, name: ing.name, day, at: now, serves: 1, per: foodMacros(ing, g), took };
+  return { ...s, pantry, log: [...s.log, entry], entry };
+}
+
+// Throwing something out. The cost is the share of what was paid, when there's a price.
+export function wasteFood(s, ing, g, prices, { id, day }, now = Date.now()) {
+  const e = s.pantry[ing.id];
+  const out = e?.g == null ? g : Math.min(g, e.g);
+  const pantry = { ...s.pantry };
+  if (e && e.g != null) pantry[ing.id] = { ...e, g: Math.round((e.g - out) * 100) / 100 };
+  const p = priceOf(ing, prices);
+  const entry = { id, food: ing.id, name: ing.name, g: out, day, at: now, cost: p ? (out / p.g) * p.price : null };
+  return { ...s, pantry, waste: [...(s.waste || []), entry], entry };
+}
+export function undoWaste(s, id) {
+  const x = (s.waste || []).find((w) => w.id === id);
+  if (!x) return s;
+  const e = s.pantry[x.food];
+  const pantry = { ...s.pantry };
+  if (e && e.g != null) pantry[x.food] = { ...e, g: e.g + x.g };
+  return { ...s, pantry, waste: s.waste.filter((w) => w !== x) };
+}
+// Waste since a day: total cost of what had a price, and how many things had none.
+export function wasteSince(waste, from) {
+  const xs = (waste || []).filter((w) => w.day >= from);
+  return { count: xs.length, cost: xs.reduce((n, w) => n + (w.cost || 0), 0), unpriced: xs.filter((w) => w.cost == null).length };
+}
+
+// The next shop: one round of the regular meals, less what's in the pantry, plus anything below its
+// minimum, plus things added by hand (one pack each unless the pantry already covers them).
+export function nextShop(recipes, adjust, cat, prices, pantry, extra = []) {
+  const plan = recipes.filter((r) => r.weekly).map((recipe) => ({ recipe, adj: adjust[recipe.id] || {} }));
+  const l = shoppingList(plan, cat, prices, new Set(), pantry);
+  const inList = new Set(l.buy.map((x) => x.ingredient.id));
+  for (const id of extra) {
+    const ing = cat.get(id);
+    if (!ing || ing.free || inList.has(id)) continue;
+    const p = priceOf(ing, prices);
+    const packG = p?.g || ing.pack;
+    l.buy.push({ ingredient: ing, g: 0, recipes: [], packs: 1, packG, packLabel: p?.label ?? null, cost: p ? p.price : null, atHome: pantry[id]?.g ?? 0, short: packG, low: false, added: true });
+    inList.add(id);
+  }
+  l.buy.sort((a, b) => a.ingredient.aisle.localeCompare(b.ingredient.aisle) || a.ingredient.name.localeCompare(b.ingredient.name));
+  l.total = l.buy.reduce((n, row) => n + (row.cost ?? 0), 0);
+  l.absent = l.buy.filter((row) => row.cost == null).map((row) => row.ingredient.name);
+  const aisles = new Map();
+  for (const row of l.buy) if (row.cost != null) aisles.set(row.ingredient.aisle, (aisles.get(row.ingredient.aisle) || 0) + row.cost);
+  l.byAisle = [...aisles].map(([aisle, cost]) => ({ aisle, cost })).sort((a, b) => b.cost - a.cost);
+  return l;
+}
+
+// A run of days' eaten totals, oldest first, for the week chart.
+export function daysEaten(log, lastDay, n = 7) {
+  return Array.from({ length: n }, (_, i) => { const day = addDays(lastDay, i - n + 1); return { day, ...dayEaten(log, day) }; });
 }
