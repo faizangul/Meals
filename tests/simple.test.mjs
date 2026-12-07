@@ -243,3 +243,18 @@ test('salt and other staples count in your own meals, and in book recipes once y
   assert.deepEqual(C.canCook(stew, {}, cat, { ...pantry, [salt]: { g: 0 } }).missing, [cat.get(salt).name], 'tracked in pantry: counted');
   assert.equal(C.canCook(own, {}, cat, { ...pantry, [salt]: { g: null } }).ok, true, '"some" salt is enough');
 });
+
+test('the list splits by meal: shared items once, low and added last, subtotals add up', () => {
+  const ing = (id, aisle = 'Pantry') => ({ id, name: id, aisle });
+  const buy = [
+    { ingredient: ing('rice'), recipes: ['Bowl'], cost: 3 },
+    { ingredient: ing('chicken', 'Meat & seafood'), recipes: ['Bowl', 'Wrap'], cost: 10 },
+    { ingredient: ing('wraps'), recipes: ['Wrap'], cost: null },
+    { ingredient: ing('milk', 'Dairy & eggs'), recipes: [], low: true, cost: 2 },
+  ];
+  const g = C.byRecipe(buy);
+  assert.deepEqual(g.map((x) => x.recipe), ['Bowl', 'Wrap', C.SEVERAL_MEALS, C.NO_MEAL]);
+  assert.deepEqual(g.map((x) => x.rows.length), [1, 1, 1, 1]);
+  assert.equal(g.find((x) => x.recipe === 'Wrap').unpriced, 1);
+  assert.equal(g.reduce((n, x) => n + x.cost, 0), 15);
+});
