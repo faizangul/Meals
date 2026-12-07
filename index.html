@@ -204,7 +204,7 @@ input[type=date]::-webkit-date-and-time-value{text-align:left}
 .headbtns{display:flex;gap:8px;align-items:center}.headbtns .btn{min-height:44px;padding:0 14px}
 .storetag{display:inline-flex;align-items:center;gap:4px;margin-top:5px;min-height:28px;padding:0 10px;border-radius:14px;background:var(--soft);font-size:12.5px;font-weight:600;color:var(--ink)}.storetag.none{color:var(--accent);background:transparent;padding:0;min-height:24px}
 .planday{display:grid;grid-template-columns:78px minmax(0,1fr);gap:10px;padding:10px 0;border-top:1px solid var(--line)}.planday:first-of-type{border-top:0}.planday .when{font-size:13px;color:var(--mute);line-height:1.25}.planday .when b{display:block;color:var(--ink);font-size:15px}
-.planev{font-size:14px;line-height:1.35;min-width:0}.planev+.planev{margin-top:5px}.planev .k{display:inline-block;font-size:12px;font-weight:650;border-radius:6px;padding:1px 6px;margin-right:6px}.k.shop{background:var(--accent);color:#06140d}.k.cook{background:var(--ink);color:var(--bg)}.k.eat{background:var(--soft);color:var(--mute)}
+.planev{font-size:14px;line-height:1.35;min-width:0}.planev+.planev{margin-top:5px}.planev .k{display:inline-block;font-size:12px;font-weight:650;border-radius:6px;padding:1px 6px;margin-right:6px}.k.shop{background:var(--accent);color:#06140d}.k.top{background:var(--hot);color:#1a0d05}.k.cook{background:var(--ink);color:var(--bg)}.k.eat{background:var(--soft);color:var(--mute)}
 .storehead{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin:26px 2px 8px}.storehead b{font-size:17px}.storehead span{font-size:13px;color:var(--mute);font-variant-numeric:tabular-nums;white-space:nowrap}
 .brow{display:grid;grid-template-columns:minmax(0,1fr) 96px 44px;gap:6px;padding:10px 0;border-bottom:1px solid var(--line)}.brow:last-child{border-bottom:0}
 .brow .nm{grid-column:1/-1}.brow button{width:44px;height:44px;border-radius:10px;background:var(--soft);font-size:20px;color:var(--mute)}
@@ -221,12 +221,12 @@ details.more summary{cursor:pointer;list-style:none;color:var(--accent);font-wei
 <input type="file" id="file" hidden>
 <script type="module">
 import * as C from './core.js';
-const BUILD = 26;
+const BUILD = 27;
 // Same storage as before, so nothing already on the phone is lost.
 const KS = 'meals.state.v1', KR = 'meals.recipes.v1', KC = 'meals.catalogue.v1';
 const load = (k, d) => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch { return d; } };
 const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { toast('Could not save on this device'); return false; } };
-const blank = () => ({ onboarded: true, mode: 'casual', target: { kcal: 2000, p: 150, c: 200, f: 60, meals: 3 }, diet: [], history: {}, adjust: {}, plan: [], checked: {}, have: [], prices: {}, pantry: {}, custom: [], week: null, code: '', batches: [], log: [], waste: [], extra: [], ticked: [], stores: {}, shopBy: 'store', dropped: [], cook: {} });
+const blank = () => ({ onboarded: true, mode: 'casual', target: { kcal: 2000, p: 150, c: 200, f: 60, meals: 3 }, diet: [], history: {}, adjust: {}, plan: [], checked: {}, have: [], prices: {}, pantry: {}, custom: [], week: null, code: '', batches: [], log: [], waste: [], extra: [], ticked: [], stores: {}, shopBy: 'store', dropped: [], cook: {}, shopDay: 6, freezeMeat: false });
 const st = Object.assign(blank(), load(KS, {}));
 function migrate() {
   st.pantry ||= {};
@@ -403,7 +403,7 @@ function todayPlan() {
     return `<div class="line"><div class="grow" data-a="recipe" data-v="${esc(c.recipe.id)}" style="cursor:pointer"><div class="planev"><span class="k cook">Cook</span><b>${esc(c.recipe.name)}</b></div><div class="small mute num">${c.cooked ? '<span style="color:var(--accent)">Cooked ✓</span>' : `${serveWord(c.serves)}, eaten over ${c.over} ${plural('day', c.over)}`}${miss ? ` · <span class="hot">${miss} missing${shop ? ', buy first' : ''}</span>` : ''}</div></div>${c.cooked ? '' : `<button class="btn" style="min-height:38px" data-a="made" data-k="cook" data-v="${esc(c.recipe.id)}">Cooked it</button>`}</div>`;
   };
   return `<h3>Today's plan</h3><div class="list">
-  ${shop ? `<a class="line" href="#shop" style="color:inherit"><div class="grow"><div class="planev"><span class="k shop">Shop</span><b>${l.buy.length} ${plural('item', l.buy.length)}</b></div><div class="small mute num">${l.total ? C.aud(l.total) : ''}${l.absent.length ? `${l.total ? ' + ' : ''}${l.absent.length} without a price` : ''}</div></div><span class="small" style="color:var(--accent);flex:none">See list</span><span class="chev" aria-hidden="true">›</span></a>` : ''}
+  ${shop ? `<a class="line" href="#shop" style="color:inherit"><div class="grow"><div class="planev"><span class="k ${l.plan.shops[0]?.top ? 'top' : 'shop'}">${l.plan.shops[0]?.top ? 'Top-up' : 'Shop'}</span><b>${l.buy.length} ${plural('item', l.buy.length)}</b></div><div class="small mute num">${l.total ? C.aud(l.total) : ''}${l.absent.length ? `${l.total ? ' + ' : ''}${l.absent.length} without a price` : ''}</div></div><span class="small" style="color:var(--accent);flex:none">See list</span><span class="chev" aria-hidden="true">›</span></a>` : ''}
   ${d.cooks.map(cookRow).join('')}</div>`;
 }
 // Regular meals one tap away. Anything missing from the pantry opens the untick sheet first.
@@ -781,7 +781,7 @@ function foodPick() {
 }
 
 // ---------- Shop: the next trip and what it costs
-const shopNow = () => C.shopWithPlan(recipes, st.adjust, st.cook, cat, st.prices, st.pantry, st.extra, today(), st.batches);
+const shopNow = () => C.shopWithPlan(recipes, st.adjust, st.cook, cat, st.prices, st.pantry, st.extra, today(), st.batches, { shopDay: st.shopDay, freeze: st.freezeMeat });
 const aheadName = (key) => (key === today() ? 'Today' : key === C.addDays(today(), 1) ? 'Tomorrow' : C.WEEKDAYS[C.weekdayOf(key)]);
 // The next week: shop days, cook days with what's left after, and which batch you're eating.
 function planCard(plan) {
@@ -790,12 +790,17 @@ function planCard(plan) {
   const later = plan.shops.filter((s) => s.day > C.addDays(today(), 6));
   const left = (after) => after.filter((x) => x.g != null).map((x) => `${x.ingredient.name} ${amountOf(x.ingredient, x.g).replace(/ /g, '\u00a0')}`);
   const row = (d) => `<div class="planday"><div class="when"><b>${esc(aheadName(d.day))}</b>${esc(dayMonth(d.day))}</div><div>
-    ${d.shop ? `<div class="planev"><span class="k shop">Shop</span>${d.shop.buy.length} ${plural('item', d.shop.buy.length)}${d.shop.cost ? ` · ${C.aud(d.shop.cost)}` : ''}${d.shop.unpriced ? ` + ${d.shop.unpriced} unpriced` : ''}</div>` : ''}
+    ${d.shop ? `<div class="planev"><span class="k ${d.shop.top ? 'top' : 'shop'}">${d.shop.top ? 'Top-up' : 'Shop'}</span>${d.shop.buy.length} ${plural('item', d.shop.buy.length)}${d.shop.cost ? ` · ${C.aud(d.shop.cost)}` : ''}${d.shop.unpriced ? ` + ${d.shop.unpriced} unpriced` : ''}${d.shop.top && d.shop.why.length ? `<div class="small mute">For ${esc(C.listWords(d.shop.why.map((x) => x.name)))}</div>` : ''}</div>` : ''}
     ${d.cooks.map((c) => { const l = left(c.after); return `<div class="planev"><span class="k cook">Cook</span><button class="link" style="min-height:0;padding:0" data-a="recipe" data-v="${esc(c.recipe.id)}">${esc(c.recipe.name)}</button> · ${c.cooked ? 'cooked ✓' : serveWord(c.serves)}${l.length && !c.cooked ? `<div class="small mute">Left after: ${esc(l.join(' · '))}</div>` : ''}</div>`; }).join('')}
     ${d.eating.filter((e) => e.from !== d.day).map((e) => `<div class="planev"><span class="k eat">Eat</span>${esc(e.recipe.name)}</div>`).join('')}
   </div></div>`;
+  const tops = plan.shops.filter((x) => x.top && x.day <= C.addDays(today(), 6));
+  const meatTop = tops.some((x) => x.why.some((i) => i.aisle === 'Meat & seafood'));
   return `<h3>This week</h3><div class="card" style="padding:4px 14px">${days.length ? days.map(row).join('') : '<p class="small mute" style="padding:10px 0">No cooking in the next 7 days.</p>'}</div>
-  ${later.length ? `<p class="small mute" style="margin:6px 2px 0">Then shop ${esc(C.listWords(later.map((s) => `${C.WEEKDAYS[C.weekdayOf(s.day)]} ${dayMonth(s.day)}`)))}.</p>` : ''}`;
+  ${later.length ? `<p class="small mute" style="margin:6px 2px 0">Then shop ${esc(C.listWords(later.map((s) => `${C.WEEKDAYS[C.weekdayOf(s.day)]} ${dayMonth(s.day)}`)))}.</p>` : ''}
+  ${tops.length ? `<p class="small mute" style="margin:6px 2px 0">A top-up is a second trip, only for things that won't keep from your weekly shop or that you need before it.${meatTop && !st.freezeMeat ? ' Freezing meat from the weekly shop would skip it.' : ''}</p>` : ''}
+  <div class="card" style="margin-top:10px;padding:2px 14px"><label class="row" style="justify-content:space-between;padding:10px 0;border-bottom:1px solid var(--line)"><b>Weekly shop</b><select data-shopday style="width:auto">${ORDER.map((d) => `<option value="${d}" ${st.shopDay === d ? 'selected' : ''}>${['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'][d]}</option>`).join('')}</select></label>
+  <label class="switch" style="padding:10px 0"><span><b>Freeze meat</b><span class="small mute" style="display:block">Meat from the weekly shop goes in the freezer until you cook it.</span></span><input type="checkbox" data-freeze ${st.freezeMeat ? 'checked' : ''}></label></div>`;
 }
 function renderShop() {
   const l = shopNow(), ticked = new Set(st.ticked), regular = recipes.filter((r) => r.weekly);
@@ -815,7 +820,7 @@ function renderShop() {
   else { const groups = {}; for (const row of l.buy) (groups[row.ingredient.aisle] ||= []).push(row); listHtml = Object.entries(groups).map(([a, xs]) => `<h3>${esc(a)}</h3><div class="list">${xs.map(shopRow).join('')}</div>`).join(''); }
   const bars = groups && mode === 'store' ? groups.filter((g) => g.cost > 0).map((g) => ({ name: g.name, v: g.cost })) : l.byAisle.map((x) => ({ name: x.aisle, v: x.cost }));
   app.innerHTML = `<div class="head"><h1>Shop</h1>${gear}</div>
-  <div class="card"><div class="small mute">Next shop${l.day ? ` · <b style="color:var(--ink)">${esc(aheadName(l.day))}${l.day === today() ? '' : `, ${esc(dayMonth(l.day))}`}</b>` : ''}</div><div class="big">${C.aud(l.total)}</div><div class="small ${l.absent.length ? 'hot' : 'mute'}" style="margin-top:2px">${l.buy.length} ${plural('item', l.buy.length)}${l.absent.length ? ` · plus ${l.absent.length} without a price` : ''}</div>
+  <div class="card"><div class="small mute">${l.plan?.shops[0]?.top && l.plan.shops[0].day === l.day ? 'Next shop (top-up)' : 'Next shop'}${l.day ? ` · <b style="color:var(--ink)">${esc(aheadName(l.day))}${l.day === today() ? '' : `, ${esc(dayMonth(l.day))}`}</b>` : ''}</div><div class="big">${C.aud(l.total)}</div><div class="small ${l.absent.length ? 'hot' : 'mute'}" style="margin-top:2px">${l.buy.length} ${plural('item', l.buy.length)}${l.absent.length ? ` · plus ${l.absent.length} without a price` : ''}</div>
   ${bars.length > 1 ? `<div style="margin-top:12px">${hbars(bars, C.aud)}</div>` : ''}</div>
   ${planCard(l.plan)}
   <div class="row" style="margin-top:12px"><input id="sx-name" list="ing-list" placeholder="Add something to the list" autocomplete="off"><button class="btn" data-a="sxadd">Add</button></div>${ingList()}
@@ -823,7 +828,7 @@ function renderShop() {
   ${listHtml}
   ${nTicked ? `<button class="btn main wide stickbar" data-a="bought">Put ${nTicked} in pantry</button>` : ''}
   <h3>Regular meals on this list</h3><div class="list">${regular.length ? regular.map((r) => `<button class="line" data-a="recipe" data-v="${esc(r.id)}"><div class="grow">${esc(r.name)}<div class="small mute">${serveWord(adj(r.id).servings || r.servings || 1)}</div></div><span class="chev">›</span></button>`).join('') : '<p class="also">None yet. Open a meal in Cook and turn on “Regular meal”.</p>'}</div>
-  <p class="small mute" style="margin:8px 2px 0">${l.plan ? 'Meals with cook days are bought on the shop day before you cook them, close enough that meat and veg are still fresh. Other regular meals count one round each. Plus anything below the minimum you set, in the pack sizes you priced.' : 'The list buys what your pantry is short of for one round of these, plus anything below the minimum you set, in the pack sizes you priced.'}</p>`;
+  <p class="small mute" style="margin:8px 2px 0">${l.plan ? 'Meals with cook days are bought on your weekly shop, with a top-up only when something won\'t keep until you cook it. Other regular meals count one round each. Plus anything below the minimum you set, in the pack sizes you priced.' : 'The list buys what your pantry is short of for one round of these, plus anything below the minimum you set, in the pack sizes you priced.'}</p>`;
 }
 // Where you usually find something. Tap a store you've used, or type a new one.
 let storeBack = null;
@@ -865,6 +870,8 @@ function renderSettings() {
   <div class="list"><a class="line" href="#prices" style="color:inherit"><div class="grow"><b>Prices</b><div class="small mute">${priced} ${plural('item', priced)} priced</div></div><span class="chev">›</span></a><button class="line" data-a="mine"><div class="grow"><b>Load my meals</b><div class="small mute">With your code</div></div><span class="chev">›</span></button><button class="line" data-a="import"><div class="grow"><b>Import a recipe file</b></div><span class="chev">›</span></button></div>
   <h3>Backup</h3>
   <div class="card"><p class="small mute">Everything is kept only on this phone. Save a copy to Files now and then.</p><div class="two"><button class="btn" data-a="backup">Save backup</button><button class="btn" data-a="restore">Restore</button></div></div>
+  <h3>Send to Claude</h3>
+  <div class="card"><p class="small mute">Your meals, items, prices, stores and cooking plan in a file Claude can read. Pantry amounts aren't included.</p><button class="btn wide" style="margin-top:10px" data-a="claudeexp">Export for Claude</button></div>
   <button class="btn quiet wide" style="margin-top:14px;color:var(--hot)" data-a="wipe">Erase everything</button>
   <p class="small mute" style="text-align:center;margin-top:10px">Version ${BUILD} · <button class="link" data-a="update">Check for updates</button></p>`;
 }
@@ -927,13 +934,14 @@ $('#file').addEventListener('change', async (e) => {
   } catch (err) { toast(err.message.startsWith('That') || err.message.startsWith('No ') ? err.message : "Couldn't read that file"); return; }
   render();
 });
-async function exportFile(name, data) {
-  // On the phone this opens the share sheet, where Save to Files is.
-  const file = new File([JSON.stringify(data)], name, { type: 'application/json' });
+async function exportFile(name, data, pretty) {
+  // On the phone this opens the share sheet, where Save to Files and AirDrop are.
+  const text = pretty ? JSON.stringify(data, null, 2) : JSON.stringify(data);
+  const file = new File([text], name, { type: 'application/json' });
   if (matchMedia('(pointer: coarse)').matches && navigator.canShare?.({ files: [file] })) {
     try { await navigator.share({ files: [file] }); return; } catch (err) { if (err.name === 'AbortError') return; }
   }
-  const url = URL.createObjectURL(new Blob([JSON.stringify(data)], { type: 'application/json' }));
+  const url = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
   const a = Object.assign(document.createElement('a'), { href: url, download: name });
   document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 2000);
 }
@@ -975,6 +983,7 @@ const A = {
   },
   cookf: (e) => { cookFilter = e.dataset.v; cookQ = ''; render(); },
   recipe: (e) => recipeSheet(e.dataset.v),
+  claudeexp: () => exportFile(`meals-export-${today()}.json`, C.exportForClaude(st, recipes, cat, today()), true),
   cday: (e) => { const id = e.dataset.v, d = +e.dataset.d, c = { days: [], over: 4, ...st.cook[id] }; c.days = c.days.includes(d) ? c.days.filter((x) => x !== d) : [...c.days, d].sort(); st.cook = { ...st.cook, [id]: c }; persist(); render(); recipeSheet(id, true); },
   made: (e) => startMade(e.dataset.k, e.dataset.v),
   ms: (e) => { const s = made.serves, d = +e.dataset.v; made.serves = d > 0 ? (s < 1 ? 1 : s + 1) : s > 1 ? s - 1 : 0.5; madeSheet(true); },
@@ -1067,6 +1076,8 @@ document.addEventListener('change', (ev) => {
   if (t.id === 'pa-aisle' || t.id === 'pa-track') syncMacroSwitch('pa');
   if (draft && t.dataset.br === 'unit') { syncDraft(); $('#b-preview').innerHTML = draftPreview(); }
   if (t.dataset.reg) { const r = byId(t.dataset.reg); if (r) { r.weekly = t.checked; save(KR, recipes); syncItems(); persist(); render(); recipeSheet(r.id, true); toast(t.checked ? 'On every shop list' : 'Off the shop list'); } }
+  if (t.matches('[data-shopday]')) { st.shopDay = +t.value; persist(); render(); toast(`Weekly shop on ${C.WEEKDAYS[st.shopDay]}`); }
+  if (t.matches('[data-freeze]')) { st.freezeMeat = t.checked; persist(); render(); }
   if (t.dataset.cserve) { const id = t.dataset.cserve, v = num(t.value); if (v > 0 && v <= 50) { st.adjust = { ...st.adjust, [id]: { ...adj(id), servings: v } }; persist(); render(); recipeSheet(id, true); } else toast('Type how many serves'); }
   if (t.dataset.cover) { const id = t.dataset.cover, v = Math.round(num(t.value)); if (v >= 1 && v <= 14) { st.cook = { ...st.cook, [id]: { days: [], ...st.cook[id], over: v } }; persist(); render(); recipeSheet(id, true); } else toast('Between 1 and 14 days'); }
 });

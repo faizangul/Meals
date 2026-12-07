@@ -89,3 +89,62 @@ test('a cook already made today is not bought again, and still shows with its ea
   // Nothing today; the next shop is for next Monday's cook.
   assert.equal(l.day, '2026-12-13');
 });
+
+test('one weekly shop buys what keeps; a top-up only for what would not', () => {
+  // Cook Sun and Wed, weekly shop Saturday. Today is Monday.
+  const cook = { Bowl: { days: [0, 3], over: 3 } };
+  const p = C.cookPlan([bowl], {}, cook, cat, {}, {}, MON, 14, [], { shopDay: 6 });
+  const days = p.shops.map((s) => [s.day, s.top]);
+  // Tue 8: top-up, Wed's cook comes before the first Saturday. Sat 12: the weekly shop.
+  // Tue 15: top-up for chicken only, which won't keep from Saturday to Wednesday.
+  assert.deepEqual(days, [['2026-12-08', true], ['2026-12-12', false], ['2026-12-15', true], ['2026-12-19', false]]);
+  // Saturday: chicken for Sunday, and rice for both (Tuesday's pack left 600 g of the 800 g needed). No top-up for rice.
+  const sat = p.shops[1].buy.map((r) => r.ingredient.id).sort();
+  assert.deepEqual(sat, ['chicken_breast', 'rice_dry']);
+  const tue = p.shops[2];
+  assert.deepEqual(tue.buy.map((r) => r.ingredient.id), ['chicken_breast']);
+  assert.deepEqual(tue.why.map((x) => x.id), ['chicken_breast']);
+});
+
+test('freezing meat on the weekly shop removes the mid-week top-up', () => {
+  const cook = { Bowl: { days: [0, 3], over: 3 } };
+  const p = C.cookPlan([bowl], {}, cook, cat, {}, {}, MON, 14, [], { shopDay: 6, freeze: true });
+  assert.deepEqual(p.shops.map((s) => [s.day, s.top]), [['2026-12-08', true], ['2026-12-12', false], ['2026-12-19', false]]);
+  // Saturday buys chicken for both Sunday and Wednesday: 1.6 kg in 1 kg packs.
+  const chicken = p.shops[1].buy.find((r) => r.ingredient.id === 'chicken_breast');
+  assert.equal(chicken.packs, 2);
+});
+
+test('a cook on the weekly shop day itself is bought that morning', () => {
+  const cook = { Bowl: { days: [6], over: 4 } };
+  const p = C.cookPlan([bowl], {}, cook, cat, {}, {}, MON, 7, [], { shopDay: 6 });
+  assert.deepEqual(p.shops.map((s) => [s.day, s.top]), [['2026-12-12', false]]);
+});
+
+test('the export for Claude: own meals in full, cookbook by name, items without pantry amounts', () => {
+  const book = { ...meal('book-1', [['rice_dry', 100]]), own: false, name: 'Book curry', steps: ['secret step'] };
+  const own = { ...bowl, id: 'own-x', name: 'My bowl', steps: ['Cook it'] };
+  const st = {
+    target: { kcal: 2200, p: 160, c: 220, f: 70 }, shopDay: 6, freezeMeat: true,
+    cook: { 'own-x': { days: [0, 3], over: 4 } }, adjust: { 'own-x': { servings: 4 } },
+    pantry: { rice_dry: { g: 500, note: 'Sunrice', min: 1000 }, chicken_breast: { g: 0 } },
+    prices: { rice_dry: { price: 4, amount: 1, unit: 'kg' } }, stores: { rice_dry: 'Aldi' }, custom: [], extra: [], dropped: [],
+  };
+  const x = C.exportForClaude(st, [own, book, meal('book-2', [['rice_dry', 1]], { own: false, weekly: false })], cat, MON);
+  assert.equal(x.format, 'meals-export');
+  assert.deepEqual(x.settings.weeklyShopDay, 'Sat');
+  assert.deepEqual(x.meals.map((m) => m.name), ['My bowl', 'Book curry']);
+  const mine = x.meals[0];
+  assert.deepEqual(mine.cookDays, ['Sun', 'Wed']);
+  assert.equal(mine.servingsPerCook, 4);
+  assert.equal(mine.ingredients.length, 3);
+  assert.equal(x.meals[1].ingredients, undefined);
+  assert.equal(x.meals[1].steps, undefined);
+  assert.ok(!JSON.stringify(x).includes('secret step'));
+  const rice = x.items.find((i) => i.id === 'rice_dry');
+  assert.equal(rice.brand, 'Sunrice');
+  assert.equal(rice.store, 'Aldi');
+  assert.equal(rice.keepAtLeastG, 1000);
+  assert.ok(!('g' in rice));
+  assert.equal(x.items.find((i) => i.id === 'salt').trackMacros, false);
+});
