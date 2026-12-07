@@ -1,0 +1,79 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import * as C from '../core.js';
+
+const { ingredients } = JSON.parse(readFileSync(new URL('../data/ingredients.json', import.meta.url), 'utf8'));
+const cat = C.indexCatalogue(ingredients);
+const MON = '2026-12-07';
+const item = (ing, g) => ({ text: ing, name: ing, ing, q: g, unit: 'g', g, optional: false });
+const meal = (id, ings, over = {}) => ({ id, name: id, servings: 4, kcal: 500, p: 40, c: 50, f: 10, tags: [], items: ings.map(([i, g]) => item(i, g)), steps: [], own: true, weekly: true, ...over });
+const bowl = meal('Bowl', [['chicken_breast', 800], ['rice_dry', 400], ['salt', 2]]);
+const wrap = meal('Wrap', [['chicken_breast', 600]]);
+
+test('weekdays come out in local time', () => {
+  assert.equal(C.weekdayOf(MON), 1);
+  assert.equal(C.WEEKDAYS[C.weekdayOf('2026-12-13')], 'Sun');
+});
+
+test('no cook days: the shop list is exactly what it was', () => {
+  const recipes = [bowl, wrap];
+  const a = C.shopWithPlan(recipes, {}, {}, cat, {}, {}, [], MON);
+  const b = C.nextShop(recipes, {}, cat, {}, {}, []);
+  assert.equal(a.plan, null);
+  assert.deepEqual(a.buy, b.buy);
+  assert.equal(a.total, b.total);
+});
+
+test('cooking twice a week: meat is bought close to each cook, not all at once', () => {
+  // Bowl on Wed and Sat, eaten over 3 days. Chicken keeps 3 days, rice 180.
+  const cook = { Bowl: { days: [3, 6], over: 3 } };
+  const p = C.cookPlan([bowl], {}, cook, cat, {}, {}, MON, 7);
+  assert.deepEqual(p.cooks.map((c) => c.day), ['2026-12-09', '2026-12-12']);
+  // Two trips: the day before Wed takes in both rice needs (keeps), Sat's chicken can't be bought Tue? It can (Sat − 3 = Wed > Tue).
+  assert.deepEqual(p.shops.map((s) => s.day), ['2026-12-08', '2026-12-11']);
+  const first = new Map(p.shops[0].buy.map((r) => [r.ingredient.id, r]));
+  assert.ok(first.has('chicken_breast') && first.has('rice_dry'));
+  const second = new Map(p.shops[1].buy.map((r) => [r.ingredient.id, r]));
+  assert.ok(second.has('chicken_breast'));
+  // The first rice pack covers Saturday too, so it isn't bought twice.
+  assert.ok(!second.has('rice_dry') || first.get('rice_dry').packs * first.get('rice_dry').packG < 800);
+  // Eating days follow the cook.
+  assert.deepEqual(p.timeline.filter((d) => d.eating.length).map((d) => d.day), ['2026-12-09', '2026-12-10', '2026-12-11', '2026-12-12', '2026-12-13']);
+});
+
+test('a pantry that already covers the first cook means no shop before it', () => {
+  const cook = { Bowl: { days: [3], over: 4 } };
+  const p = C.cookPlan([bowl], {}, cook, cat, {}, { chicken_breast: { g: 1000 }, rice_dry: { g: 1000 }, salt: { g: null } }, MON, 7);
+  assert.equal(p.shops.length, 0);
+  const wed = p.timeline.find((d) => d.day === '2026-12-09').cooks[0];
+  const after = new Map(wed.after.map((x) => [x.ingredient.id, x.g]));
+  assert.equal(after.get('chicken_breast'), 200);
+  assert.equal(after.get('rice_dry'), 600);
+  assert.equal(after.get('salt'), null); // "some" stays some
+});
+
+test('serves come from the meal\'s servings and scale what is bought', () => {
+  const cook = { Wrap: { days: [2], over: 2 } };
+  const two = C.cookPlan([wrap], { Wrap: { servings: 2 } }, cook, cat, {}, {}, MON, 7);
+  const four = C.cookPlan([wrap], {}, cook, cat, {}, {}, MON, 7);
+  assert.equal(two.shops[0].buy[0].g * 2, four.shops[0].buy[0].g);
+  assert.equal(two.cooks[0].serves, 2);
+});
+
+test('meals off the regular list, or with no days, are not planned', () => {
+  const cook = { Bowl: { days: [3] }, Wrap: { days: [] } };
+  assert.deepEqual(C.planned([{ ...bowl, weekly: false }, wrap], cook), []);
+});
+
+test('with a plan, the shop list is the next trip plus anything added', () => {
+  const cook = { Bowl: { days: [3], over: 4 } };
+  const l = C.shopWithPlan([bowl, wrap], {}, cook, cat, {}, {}, ['milk'], MON);
+  assert.equal(l.day, '2026-12-08');
+  const ids = l.buy.map((r) => r.ingredient.id);
+  assert.ok(ids.includes('chicken_breast') && ids.includes('rice_dry') && ids.includes('milk'));
+  // Wrap has no cook days, so one round of it still joins the list, merged into the same chicken row.
+  assert.equal(ids.filter((x) => x === 'chicken_breast').length, 1);
+  const chicken = l.buy.find((r) => r.ingredient.id === 'chicken_breast');
+  assert.deepEqual(chicken.recipes.sort(), ['Bowl', 'Wrap']);
+});

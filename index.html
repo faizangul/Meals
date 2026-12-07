@@ -203,6 +203,8 @@ input[type=date]::-webkit-date-and-time-value{text-align:left}
 .priceform{grid-template-columns:1fr 1fr 96px}
 .headbtns{display:flex;gap:8px;align-items:center}.headbtns .btn{min-height:44px;padding:0 14px}
 .storetag{display:inline-flex;align-items:center;gap:4px;margin-top:5px;min-height:28px;padding:0 10px;border-radius:14px;background:var(--soft);font-size:12.5px;font-weight:600;color:var(--ink)}.storetag.none{color:var(--accent);background:transparent;padding:0;min-height:24px}
+.planday{display:grid;grid-template-columns:78px minmax(0,1fr);gap:10px;padding:10px 0;border-top:1px solid var(--line)}.planday:first-of-type{border-top:0}.planday .when{font-size:13px;color:var(--mute);line-height:1.25}.planday .when b{display:block;color:var(--ink);font-size:15px}
+.planev{font-size:14px;line-height:1.35;min-width:0}.planev+.planev{margin-top:5px}.planev .k{display:inline-block;font-size:12px;font-weight:650;border-radius:6px;padding:1px 6px;margin-right:6px}.k.shop{background:var(--accent);color:#06140d}.k.cook{background:var(--ink);color:var(--bg)}.k.eat{background:var(--soft);color:var(--mute)}
 .storehead{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin:26px 2px 8px}.storehead b{font-size:17px}.storehead span{font-size:13px;color:var(--mute);font-variant-numeric:tabular-nums;white-space:nowrap}
 .brow{display:grid;grid-template-columns:minmax(0,1fr) 96px 44px;gap:6px;padding:10px 0;border-bottom:1px solid var(--line)}.brow:last-child{border-bottom:0}
 .brow .nm{grid-column:1/-1}.brow button{width:44px;height:44px;border-radius:10px;background:var(--soft);font-size:20px;color:var(--mute)}
@@ -219,12 +221,12 @@ details.more summary{cursor:pointer;list-style:none;color:var(--accent);font-wei
 <input type="file" id="file" hidden>
 <script type="module">
 import * as C from './core.js';
-const BUILD = 24;
+const BUILD = 25;
 // Same storage as before, so nothing already on the phone is lost.
 const KS = 'meals.state.v1', KR = 'meals.recipes.v1', KC = 'meals.catalogue.v1';
 const load = (k, d) => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch { return d; } };
 const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { toast('Could not save on this device'); return false; } };
-const blank = () => ({ onboarded: true, mode: 'casual', target: { kcal: 2000, p: 150, c: 200, f: 60, meals: 3 }, diet: [], history: {}, adjust: {}, plan: [], checked: {}, have: [], prices: {}, pantry: {}, custom: [], week: null, code: '', batches: [], log: [], waste: [], extra: [], ticked: [], stores: {}, shopBy: 'store', dropped: [] });
+const blank = () => ({ onboarded: true, mode: 'casual', target: { kcal: 2000, p: 150, c: 200, f: 60, meals: 3 }, diet: [], history: {}, adjust: {}, plan: [], checked: {}, have: [], prices: {}, pantry: {}, custom: [], week: null, code: '', batches: [], log: [], waste: [], extra: [], ticked: [], stores: {}, shopBy: 'store', dropped: [], cook: {} });
 const st = Object.assign(blank(), load(KS, {}));
 function migrate() {
   st.pantry ||= {};
@@ -450,6 +452,15 @@ function renderCook() {
   if (!recipes.length) { app.innerHTML = `<div class="head"><h1>Cook</h1>${gear}</div><div class="empty"><h2>No meals yet</h2><p style="margin:8px 0 16px">Load your meals with your code, or import a recipe file. They stay on this phone.</p><button class="btn main" data-a="newmeal">+ New meal</button><p style="margin-top:10px"><button class="link" data-a="mine">Load my meals</button> · <button class="link" data-a="import">Import a recipe file</button></p></div>`; return; }
   app.innerHTML = `<div class="head"><h1>Cook</h1><div class="headbtns"><button class="btn main" data-a="newmeal">+ New meal</button>${gear}</div></div><input type="search" id="cookq" placeholder="Search meals" value="${esc(cookQ)}" autocomplete="off"><div id="clist">${cookList()}</div>`;
 }
+// When you cook a regular meal, how many serves, and over how many days you eat it. Feeds the Shop plan.
+const ORDER = [1, 2, 3, 4, 5, 6, 0];
+function cookCard(r) {
+  const c = st.cook[r.id] || { days: [], over: 4 }, serves = adj(r.id).servings || r.servings || 1;
+  return `<div class="card" style="margin-top:10px"><b>Cooking plan</b><p class="small mute" style="margin-top:2px">Pick the days you cook it. Shop then works out what to buy and which day to go.</p>
+  <div class="days" style="margin-top:10px" role="group" aria-label="Days you cook it">${ORDER.map((d) => { const on = c.days.includes(d); return `<button class="chip ${on ? 'on' : ''}" data-a="cday" data-v="${esc(r.id)}" data-d="${d}" aria-pressed="${on}">${C.WEEKDAYS[d]}</button>`; }).join('')}</div>
+  <div class="grid2"><label class="field"><span>Serves you'll eat</span><input inputmode="decimal" data-cserve="${esc(r.id)}" value="${C.fmtQty(serves)}"></label><label class="field"><span>Eaten over (days)</span><input inputmode="numeric" data-cover="${esc(r.id)}" value="${c.over || 4}"></label></div>
+  ${c.days.length ? `<p class="small mute" style="margin-top:8px">${serveWord(serves)} each ${C.listWords(ORDER.filter((d) => c.days.includes(d)).map((d) => C.WEEKDAYS[d]))}, eaten over ${c.over || 4} ${plural('day', c.over || 4)}.</p>` : ''}</div>`;
+}
 function recipeSheet(id, keep) {
   const r = byId(id);
   if (!r) return;
@@ -469,6 +480,7 @@ function recipeSheet(id, keep) {
   ${lack.length ? `<button class="btn wide" style="margin-top:10px" data-a="lackshop" data-v="${esc(id)}">Add ${lack.length} missing to shop list</button>` : ''}
   ${top.length > 1 ? `<h3>Where a serve's calories come from</h3><div class="card" style="padding:10px 14px">${hbars(top, (n) => `${R(n)} kcal`)}<p class="small mute" style="margin-top:6px">Worked out from the ingredients, so it can differ a little from the recipe's total.</p></div>` : ''}
   <label class="card switch" style="margin-top:14px"><span><b>Regular meal</b><span class="small mute" style="display:block">Its ingredients go on every shop list.</span></span><input type="checkbox" data-reg="${esc(id)}" ${r.weekly ? 'checked' : ''}></label>
+  ${r.weekly ? cookCard(r) : ''}
   ${r.own ? `<button class="btn wide" style="margin-top:10px" data-a="editmeal" data-v="${esc(id)}">Edit meal</button>` : ''}
   ${r.steps?.length ? `<details class="more"><summary>Method</summary><ol class="steps">${r.steps.map((s, i) => `<li><span class="n">${i + 1}</span><span>${esc(s)}</span></li>`).join('')}</ol></details>` : ''}
   <button class="btn quiet wide" data-a="close">Close</button>`, keep);
@@ -754,7 +766,22 @@ function foodPick() {
 }
 
 // ---------- Shop: the next trip and what it costs
-const shopNow = () => C.nextShop(recipes, st.adjust, cat, st.prices, st.pantry, st.extra);
+const shopNow = () => C.shopWithPlan(recipes, st.adjust, st.cook, cat, st.prices, st.pantry, st.extra, today());
+const aheadName = (key) => (key === today() ? 'Today' : key === C.addDays(today(), 1) ? 'Tomorrow' : C.WEEKDAYS[C.weekdayOf(key)]);
+// The next week: shop days, cook days with what's left after, and which batch you're eating.
+function planCard(plan) {
+  if (!plan) return `<div class="note" style="margin-top:12px"><b>Plan your cooking.</b> Open a regular meal and pick the days you cook it. Shop then tells you what to buy and which day to go.</div>`;
+  const days = plan.timeline.slice(0, 7).filter((d) => d.shop || d.cooks.length || d.eating.length);
+  const later = plan.shops.filter((s) => s.day > C.addDays(today(), 6));
+  const left = (after) => after.filter((x) => x.g != null).map((x) => `${x.ingredient.name} ${amountOf(x.ingredient, x.g).replace(/ /g, '\u00a0')}`);
+  const row = (d) => `<div class="planday"><div class="when"><b>${esc(aheadName(d.day))}</b>${esc(dayMonth(d.day))}</div><div>
+    ${d.shop ? `<div class="planev"><span class="k shop">Shop</span>${d.shop.buy.length} ${plural('item', d.shop.buy.length)}${d.shop.cost ? ` · ${C.aud(d.shop.cost)}` : ''}${d.shop.unpriced ? ` + ${d.shop.unpriced} unpriced` : ''}</div>` : ''}
+    ${d.cooks.map((c) => { const l = left(c.after); return `<div class="planev"><span class="k cook">Cook</span><button class="link" style="min-height:0;padding:0" data-a="recipe" data-v="${esc(c.recipe.id)}">${esc(c.recipe.name)}</button> · ${serveWord(c.serves)}${l.length ? `<div class="small mute">Left after: ${esc(l.join(' · '))}</div>` : ''}</div>`; }).join('')}
+    ${d.eating.filter((e) => e.from !== d.day).map((e) => `<div class="planev"><span class="k eat">Eat</span>${esc(e.recipe.name)}</div>`).join('')}
+  </div></div>`;
+  return `<h3>This week</h3><div class="card" style="padding:4px 14px">${days.length ? days.map(row).join('') : '<p class="small mute" style="padding:10px 0">No cooking in the next 7 days.</p>'}</div>
+  ${later.length ? `<p class="small mute" style="margin:6px 2px 0">Then shop ${esc(C.listWords(later.map((s) => `${C.WEEKDAYS[C.weekdayOf(s.day)]} ${dayMonth(s.day)}`)))}.</p>` : ''}`;
+}
 function renderShop() {
   const l = shopNow(), ticked = new Set(st.ticked), regular = recipes.filter((r) => r.weekly);
   const mode = ['store', 'aisle', 'recipe'].includes(st.shopBy) ? st.shopBy : 'store';
@@ -773,14 +800,15 @@ function renderShop() {
   else { const groups = {}; for (const row of l.buy) (groups[row.ingredient.aisle] ||= []).push(row); listHtml = Object.entries(groups).map(([a, xs]) => `<h3>${esc(a)}</h3><div class="list">${xs.map(shopRow).join('')}</div>`).join(''); }
   const bars = groups && mode === 'store' ? groups.filter((g) => g.cost > 0).map((g) => ({ name: g.name, v: g.cost })) : l.byAisle.map((x) => ({ name: x.aisle, v: x.cost }));
   app.innerHTML = `<div class="head"><h1>Shop</h1>${gear}</div>
-  <div class="card"><div class="small mute">Next shop</div><div class="big">${C.aud(l.total)}</div><div class="small ${l.absent.length ? 'hot' : 'mute'}" style="margin-top:2px">${l.buy.length} ${plural('item', l.buy.length)}${l.absent.length ? ` · plus ${l.absent.length} without a price` : ''}</div>
+  <div class="card"><div class="small mute">Next shop${l.day ? ` · <b style="color:var(--ink)">${esc(aheadName(l.day))}${l.day === today() ? '' : `, ${esc(dayMonth(l.day))}`}</b>` : ''}</div><div class="big">${C.aud(l.total)}</div><div class="small ${l.absent.length ? 'hot' : 'mute'}" style="margin-top:2px">${l.buy.length} ${plural('item', l.buy.length)}${l.absent.length ? ` · plus ${l.absent.length} without a price` : ''}</div>
   ${bars.length > 1 ? `<div style="margin-top:12px">${hbars(bars, C.aud)}</div>` : ''}</div>
+  ${planCard(l.plan)}
   <div class="row" style="margin-top:12px"><input id="sx-name" list="ing-list" placeholder="Add something to the list" autocomplete="off"><button class="btn" data-a="sxadd">Add</button></div>${ingList()}
   ${l.buy.length ? `<div class="seg" style="margin-top:14px" role="group" aria-label="Group the list">${[['store', 'By store'], ['aisle', 'By section'], ['recipe', 'By recipe']].map(([v, n]) => `<button data-a="shopby" data-v="${v}" class="${mode === v ? 'on' : ''}" aria-pressed="${mode === v}">${n}</button>`).join('')}</div>` : ''}
   ${listHtml}
   ${nTicked ? `<button class="btn main wide stickbar" data-a="bought">Put ${nTicked} in pantry</button>` : ''}
   <h3>Regular meals on this list</h3><div class="list">${regular.length ? regular.map((r) => `<button class="line" data-a="recipe" data-v="${esc(r.id)}"><div class="grow">${esc(r.name)}<div class="small mute">${serveWord(adj(r.id).servings || r.servings || 1)}</div></div><span class="chev">›</span></button>`).join('') : '<p class="also">None yet. Open a meal in Cook and turn on “Regular meal”.</p>'}</div>
-  <p class="small mute" style="margin:8px 2px 0">The list buys what your pantry is short of for one round of these, plus anything below the minimum you set, in the pack sizes you priced.</p>`;
+  <p class="small mute" style="margin:8px 2px 0">${l.plan ? 'Meals with cook days are bought on the shop day before you cook them, close enough that meat and veg are still fresh. Other regular meals count one round each. Plus anything below the minimum you set, in the pack sizes you priced.' : 'The list buys what your pantry is short of for one round of these, plus anything below the minimum you set, in the pack sizes you priced.'}</p>`;
 }
 // Where you usually find something. Tap a store you've used, or type a new one.
 let storeBack = null;
@@ -932,6 +960,7 @@ const A = {
   },
   cookf: (e) => { cookFilter = e.dataset.v; cookQ = ''; render(); },
   recipe: (e) => recipeSheet(e.dataset.v),
+  cday: (e) => { const id = e.dataset.v, d = +e.dataset.d, c = { days: [], over: 4, ...st.cook[id] }; c.days = c.days.includes(d) ? c.days.filter((x) => x !== d) : [...c.days, d].sort(); st.cook = { ...st.cook, [id]: c }; persist(); render(); recipeSheet(id, true); },
   made: (e) => startMade(e.dataset.k, e.dataset.v),
   ms: (e) => { const s = made.serves, d = +e.dataset.v; made.serves = d > 0 ? (s < 1 ? 1 : s + 1) : s > 1 ? s - 1 : 0.5; madeSheet(true); },
   mskip: (e) => { const i = +e.dataset.v; if (made.skip.has(i)) made.skip.delete(i); else made.skip.add(i); madeSheet(true); },
@@ -1022,7 +1051,9 @@ document.addEventListener('change', (ev) => {
   if (t.id === 'ab-aisle' || t.id === 'ab-track') syncMacroSwitch('ab');
   if (t.id === 'pa-aisle' || t.id === 'pa-track') syncMacroSwitch('pa');
   if (draft && t.dataset.br === 'unit') { syncDraft(); $('#b-preview').innerHTML = draftPreview(); }
-  if (t.dataset.reg) { const r = byId(t.dataset.reg); if (r) { r.weekly = t.checked; save(KR, recipes); syncItems(); persist(); render(); toast(t.checked ? 'On every shop list' : 'Off the shop list'); } }
+  if (t.dataset.reg) { const r = byId(t.dataset.reg); if (r) { r.weekly = t.checked; save(KR, recipes); syncItems(); persist(); render(); recipeSheet(r.id, true); toast(t.checked ? 'On every shop list' : 'Off the shop list'); } }
+  if (t.dataset.cserve) { const id = t.dataset.cserve, v = num(t.value); if (v > 0 && v <= 50) { st.adjust = { ...st.adjust, [id]: { ...adj(id), servings: v } }; persist(); render(); recipeSheet(id, true); } else toast('Type how many serves'); }
+  if (t.dataset.cover) { const id = t.dataset.cover, v = Math.round(num(t.value)); if (v >= 1 && v <= 14) { st.cook = { ...st.cook, [id]: { days: [], ...st.cook[id], over: v } }; persist(); render(); recipeSheet(id, true); } else toast('Between 1 and 14 days'); }
 });
 window.__meals = { st, get recipes() { return recipes; } };
 

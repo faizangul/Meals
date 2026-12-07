@@ -1,7 +1,7 @@
 // Meals: all the sums and decisions, with no screen code, so they can be tested.
 
 // Raised with BUILD in index.html and CACHE in sw.js, which checks that all three match before switching over.
-export const VERSION = 24;
+export const VERSION = 25;
 
 // How long a rating keeps a recipe out of the rotation, in days.
 export const REPEAT_DAYS = { 5: 7, 4: 14, 3: 30, 2: 75, 1: Infinity };
@@ -1034,3 +1034,125 @@ export function dropItems(st, ids, recipes = []) {
   };
 }
 export const undrop = (dropped, ids) => (dropped || []).filter((id) => !ids.includes(id));
+
+// ---------- Cooking plan: which days you cook each regular meal, how many serves, and over how many days you eat it.
+// cook = { [recipeId]: { days: [weekday 0 = Sun … 6 = Sat], over: days you eat it } }. Serves come from adjust[id].servings.
+export const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+export const weekdayOf = (key) => { const p = parts(key); return new Date(p[0], p[1], p[2]).getDay(); };
+export const planned = (recipes, cook) => recipes.filter((r) => r.weekly && cook?.[r.id]?.days?.length);
+
+// What one cook takes from the pantry, in grams per ingredient (the same rules as the shop list).
+function cookNeeds(recipe, adj, cat, prices) {
+  const need = new Map();
+  for (const it of viewRecipe(recipe, adj, cat, prices).items) {
+    if (!it.ingredient || it.optional || !it.totalG || it.ingredient.free) continue;
+    need.set(it.ingredient.id, (need.get(it.ingredient.id) || 0) + it.totalG);
+  }
+  return need;
+}
+
+// The next `horizon` days: when you cook, what each cook is short of, and the fewest shop days that still buy
+// everything fresh enough. Each shortfall can be bought from (cook day − its shelf life) up to the day before
+// the cook (or today). Shop days are picked greedily: the latest day that covers the most of them.
+// Pantry entries with g: null ("some") count as enough. Bought amounts are whole packs; leftovers carry on.
+export function cookPlan(recipes, adjust, cook, cat, prices, pantry, today, horizon = 14) {
+  const meals = planned(recipes, cook);
+  const cooks = [];
+  for (let i = 0; i < horizon; i++) {
+    const day = addDays(today, i), wd = weekdayOf(day);
+    for (const r of meals) if (cook[r.id].days.includes(wd)) {
+      const serves = Math.max(0.5, adjust?.[r.id]?.servings || r.servings || 1);
+      cooks.push({ day, recipe: r, serves, over: Math.max(1, Math.round(cook[r.id].over || 4)), need: cookNeeds(r, adjust?.[r.id] || {}, cat, prices) });
+    }
+  }
+  const start = (id) => { const e = pantry?.[id]; return !e ? 0 : e.g == null ? Infinity : e.g; };
+  // 1. Shortfalls if nothing were bought.
+  const left = new Map();
+  const gaps = [];
+  for (const c of cooks) {
+    for (const [id, g] of c.need) {
+      const have = left.has(id) ? left.get(id) : start(id);
+      if (have < g - 0.05) {
+        const ing = cat.get(id);
+        const shelf = SHELF_DAYS[ing.aisle] ?? 7;
+        const end = c.day > today ? addDays(c.day, -1) : today;
+        const from = addDays(c.day, -shelf) > today ? addDays(c.day, -shelf) : today;
+        gaps.push({ id, g: g - Math.max(0, have), cook: c, from: from > end ? end : from, end });
+      }
+      left.set(id, Math.max(0, have - g));
+    }
+  }
+  // 2. Fewest shop days: sort by the last day each can wait to, and shop on that day unless an earlier pick covers it.
+  gaps.sort((a, b) => a.end.localeCompare(b.end) || a.from.localeCompare(b.from));
+  const days = [];
+  for (const gap of gaps) {
+    const last = days[days.length - 1];
+    if (last && last.day >= gap.from) last.gaps.push(gap);
+    else days.push({ day: gap.end, gaps: [gap] });
+  }
+  // 3. What each shop buys, in packs, with leftovers from earlier packs used first.
+  const spare = new Map();
+  const shops = days.map(({ day, gaps: gs }) => {
+    const want = new Map();
+    for (const gap of gs) {
+      const w = want.get(gap.id) || { g: 0, recipes: new Set() };
+      w.g += gap.g; w.recipes.add(gap.cook.recipe.name); want.set(gap.id, w);
+    }
+    const buy = [];
+    for (const [id, w] of want) {
+      const ing = cat.get(id);
+      const short = Math.max(0, w.g - (spare.get(id) || 0));
+      spare.set(id, Math.max(0, (spare.get(id) || 0) - w.g));
+      if (short <= 0.05) continue;
+      const p = priceOf(ing, prices);
+      const packG = p?.g || ing.pack;
+      const packs = Math.max(1, Math.ceil(short / packG - 1e-9));
+      spare.set(id, (spare.get(id) || 0) + packs * packG - short);
+      buy.push({ ingredient: ing, g: w.g, recipes: [...w.recipes], packs, packG, packLabel: p?.label ?? null, cost: p ? p.price * packs : null, atHome: 0, short, low: false });
+    }
+    buy.sort((a, b) => a.ingredient.aisle.localeCompare(b.ingredient.aisle) || a.ingredient.name.localeCompare(b.ingredient.name));
+    return { day, buy, cost: buy.reduce((n, r) => n + (r.cost ?? 0), 0), unpriced: buy.filter((r) => r.cost == null).length };
+  }).filter((s) => s.buy.length);
+  // 4. The pantry day by day: shops add, cooks take. after = what the meal's ingredients leave once it's cooked.
+  const stock = new Map();
+  const get = (id) => (stock.has(id) ? stock.get(id) : start(id));
+  const byDay = new Map(shops.map((s) => [s.day, s]));
+  const ate = (c, day) => day >= c.day && day < addDays(c.day, c.over);
+  const timeline = [];
+  for (let i = 0; i < horizon; i++) {
+    const day = addDays(today, i);
+    const shop = byDay.get(day) || null;
+    if (shop) for (const row of shop.buy) stock.set(row.ingredient.id, get(row.ingredient.id) + row.packs * row.packG);
+    const cooked = cooks.filter((c) => c.day === day).map((c) => {
+      const after = [];
+      for (const [id, g] of c.need) { const now = Math.max(0, get(id) - g); stock.set(id, now); after.push({ ingredient: cat.get(id), g: now === Infinity ? null : now }); }
+      return { recipe: c.recipe, serves: c.serves, over: c.over, after };
+    });
+    timeline.push({ day, shop, cooks: cooked, eating: cooks.filter((c) => ate(c, day)).map((c) => ({ recipe: c.recipe, from: c.day })) });
+  }
+  return { cooks: cooks.map(({ need, ...c }) => c), shops, timeline };
+}
+
+// The Shop list. With no cook days it is exactly nextShop. With cook days, planned meals are bought on the
+// plan's next shop day instead of as one round, and everything else (other regular meals, low, added) joins it.
+export function shopWithPlan(recipes, adjust, cook, cat, prices, pantry, extra, today) {
+  const mine = new Set(planned(recipes, cook).map((r) => r.id));
+  if (!mine.size) return { ...nextShop(recipes, adjust, cat, prices, pantry, extra), plan: null, day: null };
+  const l = nextShop(recipes.filter((r) => !mine.has(r.id)), adjust, cat, prices, pantry, extra);
+  const plan = cookPlan(recipes, adjust, cook, cat, prices, pantry, today);
+  const first = plan.shops[0];
+  const at = new Map(l.buy.map((row) => [row.ingredient.id, row]));
+  for (const row of first?.buy || []) {
+    const was = at.get(row.ingredient.id);
+    if (!was) { l.buy.push({ ...row }); continue; }
+    const packs = was.packs + row.packs;
+    Object.assign(was, { packs, g: was.g + row.g, short: was.short + row.short, recipes: [...new Set([...was.recipes, ...row.recipes])], cost: was.cost == null || row.cost == null ? (was.cost ?? row.cost) : was.cost + row.cost });
+  }
+  l.buy.sort((a, b) => a.ingredient.aisle.localeCompare(b.ingredient.aisle) || a.ingredient.name.localeCompare(b.ingredient.name));
+  l.total = l.buy.reduce((n, row) => n + (row.cost ?? 0), 0);
+  l.absent = l.buy.filter((row) => row.cost == null).map((row) => row.ingredient.name);
+  const aisles = new Map();
+  for (const row of l.buy) if (row.cost != null) aisles.set(row.ingredient.aisle, (aisles.get(row.ingredient.aisle) || 0) + row.cost);
+  l.byAisle = [...aisles].map(([aisle, cost]) => ({ aisle, cost })).sort((a, b) => b.cost - a.cost);
+  return { ...l, plan, day: first?.day || null };
+}
