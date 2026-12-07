@@ -221,7 +221,7 @@ details.more summary{cursor:pointer;list-style:none;color:var(--accent);font-wei
 <input type="file" id="file" hidden>
 <script type="module">
 import * as C from './core.js';
-const BUILD = 25;
+const BUILD = 26;
 // Same storage as before, so nothing already on the phone is lost.
 const KS = 'meals.state.v1', KR = 'meals.recipes.v1', KC = 'meals.catalogue.v1';
 const load = (k, d) => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch { return d; } };
@@ -384,12 +384,27 @@ function renderToday() {
   ${had.missing.length ? `<p class="small hot" style="margin-top:8px">No macros yet for ${esc(C.listWords(had.missing))}.</p>` : ''}
   ${goal ? '' : '<p class="small mute" style="margin-top:10px"><a href="#settings">Set your daily targets</a> to see how you\'re tracking.</p>'}</div>
   <div class="two"><a class="btn main" href="#cook">Log a meal</a><button class="btn" data-a="foodpick">Log other food</button></div>
+  ${isToday ? todayPlan() : ''}
   ${ready.length ? `<h3>Cooked and ready</h3><div class="list">${ready.map((b) => `<div class="line"><div class="grow" data-a="batch" data-v="${esc(b.id)}" style="cursor:pointer"><b>${esc(b.name)}</b><div class="small mute num">${serveWord(b.left)} left${b.per ? ` · ${R(b.per.kcal)} kcal · ${R(b.per.p)}g protein each` : ''}</div>${withoutText(b)}</div><button class="btn" style="min-height:38px" data-a="eatb" data-v="${esc(b.id)}">Ate one</button></div>`).join('')}</div>` : ''}
   ${quickRows(eaten, ready)}
   <h3>Eaten ${isToday ? 'today' : `on ${dayName(day).toLowerCase() === 'yesterday' ? 'yesterday' : dayName(day)}`}</h3>
   <div class="list">${eaten.length ? eaten.map((x) => `<button class="line" data-a="entry" data-v="${esc(x.id)}"><div class="grow"><b>${esc(x.name)}</b><div class="small mute num">${x.per ? `${R(x.per.kcal * x.serves)} kcal · ${R(x.per.p * x.serves)}g protein` : '<span class="hot">No macros</span>'}${x.food ? ` · ${esc(amountOf(cat.get(x.food), x.g))}` : x.serves !== 1 ? ` · ${serveWord(x.serves)}` : ''}</div>${withoutText(x)}</div><span class="chev" aria-hidden="true">›</span></button>`).join('') : '<p class="also">Nothing logged yet.</p>'}</div>
   ${soon.length ? `<a class="note" href="#pantry" style="display:block;color:inherit;margin-top:14px"><b class="hot">Use soon:</b> ${esc(C.listWords(soon.map((x) => x.ingredient.name)))}</a>` : ''}
   <h3>Last 7 days</h3><div class="card">${weekChart(week, goal?.kcal)}${avg ? `<p class="small num" style="margin-top:10px"><b>Daily average</b> (${logged.length} ${plural('day', logged.length)} logged)<br><span class="mute">${macroLine(avg)}</span></p>` : ''}</div>`;
+}
+// From the cooking plan: what to shop for and cook today. Nothing shows on a day with neither.
+function todayPlan() {
+  if (!C.planned(recipes, st.cook).length) return '';
+  const l = shopNow(), d = l.plan.timeline[0];
+  const shop = l.day === today() && l.buy.length;
+  if (!shop && !d.cooks.length) return '';
+  const cookRow = (c) => {
+    const miss = c.cooked ? 0 : C.missingIdx(C.canCook(c.recipe, adj(c.recipe.id), cat, st.pantry)).length;
+    return `<div class="line"><div class="grow" data-a="recipe" data-v="${esc(c.recipe.id)}" style="cursor:pointer"><div class="planev"><span class="k cook">Cook</span><b>${esc(c.recipe.name)}</b></div><div class="small mute num">${c.cooked ? '<span style="color:var(--accent)">Cooked ✓</span>' : `${serveWord(c.serves)}, eaten over ${c.over} ${plural('day', c.over)}`}${miss ? ` · <span class="hot">${miss} missing${shop ? ', buy first' : ''}</span>` : ''}</div></div>${c.cooked ? '' : `<button class="btn" style="min-height:38px" data-a="made" data-k="cook" data-v="${esc(c.recipe.id)}">Cooked it</button>`}</div>`;
+  };
+  return `<h3>Today's plan</h3><div class="list">
+  ${shop ? `<a class="line" href="#shop" style="color:inherit"><div class="grow"><div class="planev"><span class="k shop">Shop</span><b>${l.buy.length} ${plural('item', l.buy.length)}</b></div><div class="small mute num">${l.total ? C.aud(l.total) : ''}${l.absent.length ? `${l.total ? ' + ' : ''}${l.absent.length} without a price` : ''}</div></div><span class="small" style="color:var(--accent);flex:none">See list</span><span class="chev" aria-hidden="true">›</span></a>` : ''}
+  ${d.cooks.map(cookRow).join('')}</div>`;
 }
 // Regular meals one tap away. Anything missing from the pantry opens the untick sheet first.
 function quickRows(eaten, ready) {
