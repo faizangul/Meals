@@ -224,7 +224,7 @@ details.more summary{cursor:pointer;list-style:none;color:var(--accent);font-wei
 <input type="file" id="file" hidden>
 <script type="module">
 import * as C from './core.js';
-const BUILD = 31;
+const BUILD = 32;
 // Same storage as before, so nothing already on the phone is lost.
 const KS = 'meals.state.v1', KR = 'meals.recipes.v1', KC = 'meals.catalogue.v1';
 const load = (k, d) => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch { return d; } };

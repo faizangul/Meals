@@ -18,11 +18,12 @@ const ingredients = x.items.filter((i) => i.mine).map((i) => ({
 }));
 const custom = ingredients.map((raw) => C.makeIngredient(raw, raw.id));
 const rows = C.withOwn(custom, base);
-const prices = {}, stores = {}, brands = {};
+const prices = {}, stores = {}, brands = {}, descriptions = {};
 for (const i of x.items) {
   if (i.price) prices[i.id] = i.price;
   if (i.store) stores[i.id] = i.store;
   if (i.brand) brands[i.id] = i.brand;
+  if (i.description) descriptions[i.id] = i.description;
 }
 const recipes = x.meals.filter((m) => m.mine).map((m) => {
   const { recipe, unknown } = C.buildRecipe({
@@ -42,7 +43,7 @@ for (const m of x.meals.filter((m) => m.mine)) {
 }
 const pack = {
   format: 'meals-pack', version: 2, name: 'My meals', from: x.exported,
-  ingredients, prices, stores, brands, recipes,
+  ingredients, prices, stores, brands, descriptions, recipes,
   plan: { cook, servings, shopDay: x.settings.weeklyShopDay ? DAYS.indexOf(x.settings.weeklyShopDay) : 6, freezeMeat: !!x.settings.freezeMeat },
 };
 writeFileSync(at('private/my-weekly-meals.json'), JSON.stringify(pack, null, 2));

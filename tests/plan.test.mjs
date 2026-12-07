@@ -176,7 +176,7 @@ test('loading a saved setup replaces its items, prices, stores and plan, and lea
   const data = {
     format: 'meals-pack', version: 2, recipes: [r],
     ingredients: [{ id: 'own-e', name: 'Egg', aisle: 'Dairy & eggs', kcal: 143, p: 12, c: 1, f: 10, each: 50 }],
-    prices: { 'own-e': { price: 5, amount: 12, unit: 'pcs' } }, stores: { 'own-e': ' Aldi ' }, brands: { 'own-e': 'Free range' },
+    prices: { 'own-e': { price: 5, amount: 12, unit: 'pcs' } }, stores: { 'own-e': ' Aldi ' }, brands: { 'own-e': 'Free range' }, descriptions: { 'own-e': 'Large' },
     plan: { cook: { 'own-m': { days: [0], over: 4 } }, servings: { 'own-m': 4 }, shopDay: 6, freezeMeat: true },
   };
   const before = {
@@ -189,7 +189,7 @@ test('loading a saved setup replaces its items, prices, stores and plan, and lea
   assert.ok(x.custom.some((i) => i.id === 'own-o'));
   assert.equal(x.prices['own-e'].price, 5);
   assert.equal(x.stores['own-e'], 'Aldi');
-  assert.deepEqual(x.pantry['own-e'], { g: 300, useBy: '2026-12-20', note: 'Free range' });
+  assert.deepEqual(x.pantry['own-e'], { g: 300, useBy: '2026-12-20', note: 'Free range', desc: 'Large' });
   assert.deepEqual(x.cook['own-m'], { days: [0], over: 4 });
   assert.equal(x.adjust['own-m'].servings, 4);
   assert.equal(x.shopDay, 6);

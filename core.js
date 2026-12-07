@@ -1,7 +1,7 @@
 // Meals: all the sums and decisions, with no screen code, so they can be tested.
 
 // Raised with BUILD in index.html and CACHE in sw.js, which checks that all three match before switching over.
-export const VERSION = 31;
+export const VERSION = 32;
 
 // How long a rating keeps a recipe out of the rotation, in days.
 export const REPEAT_DAYS = { 5: 7, 4: 14, 3: 30, 2: 75, 1: Infinity };
@@ -1242,7 +1242,7 @@ export function exportForClaude(st, recipes, cat, today) {
 // for what it carries: its items, prices, stores, brands, meals, cooking plan and shop settings replace what the phone
 // has for those. Pantry amounts, use-by dates and everything it doesn't mention stay as they are.
 // data = { format: 'meals-pack', version: 2, ingredients: [{ id, name, aisle, kcal, p, c, f, each, noMacros }],
-//   prices: { id: { price, amount, unit } }, stores: { id: name }, brands: { id: text },
+//   prices: { id: { price, amount, unit } }, stores: { id: name }, brands: { id: text }, descriptions: { id: text },
 //   recipes: [...], plan: { cook: { id: { days, over } }, servings: { id: n }, shopDay, freezeMeat } }
 export function applySetup(state, data, base) {
   const recipes = readPack(data);
@@ -1265,6 +1265,7 @@ export function applySetup(state, data, base) {
   for (const [id, name] of Object.entries(data.stores || {})) { const s = cleanStore(name); if (known(id) && s) stores[id] = s; }
   const pantry = { ...state.pantry };
   for (const [id, note] of Object.entries(data.brands || {})) if (known(id) && note) pantry[id] = { g: 0, ...pantry[id], note: String(note) };
+  for (const [id, desc] of Object.entries(data.descriptions || {})) if (known(id) && desc) pantry[id] = { g: 0, ...pantry[id], desc: String(desc) };
   const plan = data.plan || {};
   const mealIds = new Set(recipes.map((r) => r.id));
   const cook = { ...state.cook };
