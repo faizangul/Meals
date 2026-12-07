@@ -1,7 +1,7 @@
 // Meals: all the sums and decisions, with no screen code, so they can be tested.
 
 // Raised with BUILD in index.html and CACHE in sw.js, which checks that all three match before switching over.
-export const VERSION = 32;
+export const VERSION = 33;
 
 // How long a rating keeps a recipe out of the rotation, in days.
 export const REPEAT_DAYS = { 5: 7, 4: 14, 3: 30, 2: 75, 1: Infinity };
@@ -651,6 +651,7 @@ export function makeIngredient(input, id) {
     pack: each || 100, packLabel: each ? '1 piece' : '100 g',
     ...(input.noMacros ? { noMacros: true } : {}),
     ...(num(input.keeps) > 0 ? { keeps: Math.round(num(input.keeps)) } : {}),
+    ...(num(input.opened) > 0 ? { opened: Math.round(num(input.opened)) } : {}),
   };
 }
 // Yours come first, so a recipe line like "tofu" finds your tofu.
@@ -672,6 +673,7 @@ export function editIngredient(custom, rows, id, input) {
   };
   if (input.noMacros !== undefined) { if (input.noMacros) next.noMacros = true; else delete next.noMacros; }
   if (input.keeps !== undefined) { const k = Math.round(num(input.keeps, 0)); if (k > 0) next.keeps = k; else delete next.keeps; }
+  if (input.opened !== undefined) { const k = Math.round(num(input.opened, 0)); if (k > 0) next.opened = k; else delete next.opened; }
   if (!cur.own || name !== cur.name) next.rx = cur.own ? escapeRx(name.toLowerCase()) : `${cur.rx}|${escapeRx(name.toLowerCase())}`;
   // A made-up item's pack follows its piece weight; a built-in keeps its usual pack.
   if (cur.id.startsWith('own-') && (cur.pack === 100 || cur.pack === cur.each)) Object.assign(next, { pack: each || 100, packLabel: each ? '1 piece' : '100 g' });
@@ -1225,7 +1227,7 @@ export function exportForClaude(st, recipes, cat, today) {
     return {
       id, name: ing.name, section: ing.aisle, mine: !!ing.own, trackMacros: tracksMacros(ing),
       macrosPer100g: tracksMacros(ing) ? { kcal: ing.kcal, protein: ing.p, carbs: ing.c, fat: ing.f } : null,
-      pieceG: ing.each || null, keepsDays: ing.keeps || null, brand: e.note || p?.brand || null, description: e.desc || null,
+      pieceG: ing.each || null, keepsDays: ing.keeps || null, openedKeepsDays: ing.opened || null, brand: e.note || p?.brand || null, description: e.desc || null,
       store: st.stores?.[id] || null, price: p ? { price: p.price, amount: p.amount, unit: p.unit } : null,
       keepAtLeastG: e.min || null, onShopList: (st.extra || []).includes(id),
     };
@@ -1321,4 +1323,25 @@ export function setFrozen(pantry, ing, frozen, today) {
   if (frozen) Object.assign(e, { frozen: true, useBy: addDays(today, SHELF_DAYS.Frozen) });
   else { delete e.frozen; e.useBy = addDays(today, Math.min(keepsFor(ing), SHELF_DAYS[ing.aisle] ?? 7)); }
   return { ...pantry, [ing.id]: e };
+}
+
+// ---------- Opened packs. keeps = how long it keeps sealed; opened = how long once opened (e.g. a jar of pesto).
+// After using some, a part-used pack is open: its use-by becomes no later than today + opened days.
+// Whole packs left over (bulk jars still sealed) don't count as opened.
+export function markOpened(pantry, took, cat, prices, today) {
+  let next = pantry;
+  for (const id of Object.keys(took || {})) {
+    const ing = cat.get(id), e = next[id];
+    if (!ing?.opened || !e || !(e.g > 0) || !(took[id] > 0)) continue;
+    const packG = priceOf(ing, prices)?.g || ing.pack || 0;
+    const part = packG > 0 ? e.g % packG : e.g;
+    if (part < 0.5 || packG - part < 0.5) {
+      // Only whole packs left: the open one is finished, what's left is sealed.
+      if (e.opened) { const { opened, ...rest } = e; next = { ...next, [id]: { ...rest, useBy: addDays(today, keepsFor(ing)) } }; }
+      continue;
+    }
+    const by = addDays(today, ing.opened);
+    if (!e.useBy || by < e.useBy) next = { ...next, [id]: { ...e, useBy: by, opened: true } };
+  }
+  return next;
 }

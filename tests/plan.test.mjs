@@ -274,3 +274,21 @@ test('bulk stock in the pantry shrinks the next weekly shop', () => {
   assert.ok(ids(none).includes('rice_dry') && ids(none).includes('chicken_breast'));
   assert.ok(!ids(bulk).includes('rice_dry') && !ids(bulk).includes('chicken_breast'));
 });
+
+test('a jar keeps for months sealed, and only a week once a cook opens it', () => {
+  const pesto = { ...C.makeIngredient({ name: 'Pesto', aisle: 'Pantry', keeps: 180, opened: 7 }, 'own-pesto') };
+  const sauce = { ...C.makeIngredient({ name: 'Sauce', aisle: 'Pantry', opened: 7 }, 'own-sauce') };
+  const c2 = C.indexCatalogue([pesto, sauce]);
+  const prices = { 'own-pesto': { price: 2, amount: 190, unit: 'g' }, 'own-sauce': { price: 2, amount: 500, unit: 'g' } };
+  let p = { 'own-pesto': { g: 380, useBy: '2027-06-01' }, 'own-sauce': { g: 1500, useBy: '2027-06-01' } };
+  // A cook uses 85 g of pesto (one jar open) and a whole jar of sauce (two still sealed).
+  p = { 'own-pesto': { ...p['own-pesto'], g: 295 }, 'own-sauce': { ...p['own-sauce'], g: 1000 } };
+  p = C.markOpened(p, { 'own-pesto': 85, 'own-sauce': 500 }, c2, prices, MON);
+  assert.deepEqual(p['own-pesto'], { g: 295, useBy: C.addDays(MON, 7), opened: true });
+  assert.deepEqual(p['own-sauce'], { g: 1000, useBy: '2027-06-01' });
+  // Finishing the open jar leaves one sealed jar: not opened any more.
+  p = C.markOpened({ ...p, 'own-pesto': { ...p['own-pesto'], g: 190 } }, { 'own-pesto': 105 }, c2, prices, '2026-12-10');
+  assert.deepEqual(p['own-pesto'], { g: 190, useBy: C.addDays('2026-12-10', 180) });
+  // The weekly shop can buy jars for a cook more than a week away: sealed keep time decides.
+  assert.equal(C.keepsFor(pesto), 180);
+});
