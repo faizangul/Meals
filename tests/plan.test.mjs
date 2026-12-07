@@ -249,3 +249,28 @@ test('week macros: eaten Monday to today, and what the plan gives in a whole wee
   assert.equal(p.kcal, 4000);
   assert.equal(p.p, 320);
 });
+
+test('bulk meat put in the freezer keeps for months, and thawing gives it its usual days', () => {
+  const mince = cat.get('chicken_breast');
+  let p = C.putAway({}, mince, 1500, MON, true);
+  assert.deepEqual(p.chicken_breast, { g: 1500, useBy: C.addDays(MON, 90), frozen: true });
+  // Fresh added on top: the fresh date is the one to watch, and it isn't all frozen any more.
+  const mixed = C.putAway(p, mince, 500, MON, false);
+  assert.equal(mixed.chicken_breast.g, 2000);
+  assert.equal(mixed.chicken_breast.useBy, C.addDays(MON, 3));
+  assert.equal(mixed.chicken_breast.frozen, undefined);
+  p = C.setFrozen(p, mince, false, '2026-12-10');
+  assert.deepEqual(p.chicken_breast, { g: 1500, useBy: '2026-12-13' });
+  p = C.setFrozen(p, mince, true, '2026-12-10');
+  assert.equal(p.chicken_breast.frozen, true);
+});
+
+test('bulk stock in the pantry shrinks the next weekly shop', () => {
+  // Three jars of sauce-like stock already at home: the plan buys none of it.
+  const cook = { Bowl: { days: [0], over: 4 } };
+  const none = C.cookPlan([bowl], {}, cook, cat, {}, {}, MON, 14, [], { shopDay: 6 });
+  const bulk = C.cookPlan([bowl], {}, cook, cat, {}, { rice_dry: { g: 3000 }, chicken_breast: { g: 2000, frozen: true } }, MON, 14, [], { shopDay: 6, freeze: true });
+  const ids = (p) => p.shops.flatMap((s) => s.buy.map((r) => r.ingredient.id));
+  assert.ok(ids(none).includes('rice_dry') && ids(none).includes('chicken_breast'));
+  assert.ok(!ids(bulk).includes('rice_dry') && !ids(bulk).includes('chicken_breast'));
+});

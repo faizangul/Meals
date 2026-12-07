@@ -1,7 +1,7 @@
 // Meals: all the sums and decisions, with no screen code, so they can be tested.
 
 // Raised with BUILD in index.html and CACHE in sw.js, which checks that all three match before switching over.
-export const VERSION = 30;
+export const VERSION = 31;
 
 // How long a rating keeps a recipe out of the rotation, in days.
 export const REPEAT_DAYS = { 5: 7, 4: 14, 3: 30, 2: 75, 1: Infinity };
@@ -1300,4 +1300,24 @@ export function plannedWeek(recipes, adjust, cook, cat) {
     sum.serves += serves;
   }
   return sum;
+}
+
+// ---------- Bulk buys and the freezer. Things worth freezing: meat and bread.
+export const FREEZABLE = new Set(['Meat & seafood', 'Bakery & wraps']);
+// Putting a shop's worth in the pantry: frozen goes in at the frozen keep time and is marked as frozen.
+// Fresh added to frozen keeps the fresh (earlier) date to watch, and the entry is no longer all frozen.
+export function putAway(pantry, ing, g, today, frozen = false) {
+  const was = pantry[ing.id];
+  const next = addToPantry(pantry, ing, g, today, frozen ? addDays(today, SHELF_DAYS.Frozen) : undefined);
+  const allFrozen = frozen && (!was || !(was.g > 0) || was.frozen);
+  const e = { ...next[ing.id] };
+  if (allFrozen) e.frozen = true; else delete e.frozen;
+  return { ...next, [ing.id]: e };
+}
+// Thawing: it's fresh again, with its usual keep time from today. Freezing: good for the frozen keep time.
+export function setFrozen(pantry, ing, frozen, today) {
+  const e = { ...(pantry[ing.id] || { g: 0 }) };
+  if (frozen) Object.assign(e, { frozen: true, useBy: addDays(today, SHELF_DAYS.Frozen) });
+  else { delete e.frozen; e.useBy = addDays(today, Math.min(keepsFor(ing), SHELF_DAYS[ing.aisle] ?? 7)); }
+  return { ...pantry, [ing.id]: e };
 }
