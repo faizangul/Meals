@@ -2132,7 +2132,7 @@
 {
 "id": "curry_powder",
 "name": "Curry powder",
-"aisle": "Spices & baking",
+"aisle": "Seasonings",
 "kcal": 325,
 "p": 14,
 "c": 55,
@@ -2148,7 +2148,7 @@
 {
 "id": "salt",
 "name": "Salt",
-"aisle": "Spices & baking",
+"aisle": "Seasonings",
 "kcal": 0,
 "p": 0,
 "c": 0,
@@ -2164,7 +2164,7 @@
 {
 "id": "seasoning",
 "name": "Spice / seasoning",
-"aisle": "Spices & baking",
+"aisle": "Seasonings",
 "kcal": 300,
 "p": 10,
 "c": 55,

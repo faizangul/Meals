@@ -1,7 +1,7 @@
 // Meals: all the sums and decisions, with no screen code, so they can be tested.
 
 // Raised with BUILD in index.html and CACHE in sw.js, which checks that all three match before switching over.
-export const VERSION = 21;
+export const VERSION = 22;
 
 // How long a rating keeps a recipe out of the rotation, in days.
 export const REPEAT_DAYS = { 5: 7, 4: 14, 3: 30, 2: 75, 1: Infinity };
@@ -372,7 +372,7 @@ export function addDays(key, n) { const p = parts(key); return dayKey(new Date(p
 export function daysBetween(from, to) { const a = parts(from), b = parts(to); return a && b ? Math.round((Date.UTC(...b) - Date.UTC(...a)) / DAY) : null; }
 
 // Rough fridge or cupboard life once bought, by aisle. Shown as estimates the person can change.
-export const SHELF_DAYS = { 'Fruit & veg': 5, 'Meat & seafood': 3, 'Dairy & eggs': 7, 'Bakery & wraps': 5, Frozen: 90, Pantry: 180, 'Sauces & spreads': 120, 'Spices & baking': 270 };
+export const SHELF_DAYS = { 'Fruit & veg': 5, 'Meat & seafood': 3, 'Dairy & eggs': 7, 'Bakery & wraps': 5, Frozen: 90, Pantry: 180, 'Sauces & spreads': 120, 'Spices & baking': 270, Seasonings: 365 };
 export const PERISHABLE = new Set(['Fruit & veg', 'Meat & seafood', 'Dairy & eggs', 'Bakery & wraps']);
 export const defaultUseBy = (ing, today) => addDays(today, SHELF_DAYS[ing?.aisle] ?? 7);
 
@@ -645,6 +645,7 @@ export function makeIngredient(input, id) {
     kcal: num(input.kcal), p: num(input.p), c: num(input.c), f: num(input.f),
     rx: escapeRx(name.toLowerCase()), each, tsp: null, serving: null, staple: false,
     pack: each || 100, packLabel: each ? '1 piece' : '100 g',
+    ...(input.noMacros ? { noMacros: true } : {}),
   };
 }
 // Yours come first, so a recipe line like "tofu" finds your tofu.
@@ -664,6 +665,7 @@ export function editIngredient(custom, rows, id, input) {
     aisle: AISLES.includes(input.aisle) ? input.aisle : cur.aisle,
     kcal: num(input.kcal, 0), p: num(input.p, 0), c: num(input.c, 0), f: num(input.f, 0), each,
   };
+  if (input.noMacros !== undefined) { if (input.noMacros) next.noMacros = true; else delete next.noMacros; }
   if (!cur.own || name !== cur.name) next.rx = cur.own ? escapeRx(name.toLowerCase()) : `${cur.rx}|${escapeRx(name.toLowerCase())}`;
   // A made-up item's pack follows its piece weight; a built-in keeps its usual pack.
   if (cur.id.startsWith('own-') && (cur.pack === 100 || cur.pack === cur.each)) Object.assign(next, { pack: each || 100, packLabel: each ? '1 piece' : '100 g' });
@@ -671,6 +673,11 @@ export function editIngredient(custom, rows, id, input) {
   return [next, ...list];
 }
 export const hasMacros = (ing) => !!(ing && (ing.kcal || ing.p || ing.c || ing.f));
+// Seasonings, and anything switched off, don't need macros: no "no macros yet" nagging for salt and spices.
+// Any numbers they already have still count in meals, so book recipes stay exact.
+export const NO_MACRO_AISLE = 'Seasonings';
+export const tracksMacros = (ing) => !!ing && !ing.noMacros && ing.aisle !== NO_MACRO_AISLE;
+export const needsMacros = (ing) => tracksMacros(ing) && !hasMacros(ing);
 
 // A recipe file can also carry own ingredients, prices and stock to ask about.
 // Only fills gaps: prices, amounts and ingredients already on the device stay as they are.

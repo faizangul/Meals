@@ -212,3 +212,27 @@ test('a file can bring a week, but never replaces one already set', () => {
   const mine = [[], [], [], [], [], [], ['a']];
   assert.equal(C.mergePack({ week: mine, pantry: { oats: { g: 5, min: 3 } } }, data, ingredients).week, mine);
 });
+
+test('seasonings and switched-off items need no macros', () => {
+  assert.ok(C.AISLES.includes('Seasonings'));
+  const salt = ingredients.find((x) => x.id === 'salt');
+  assert.equal(salt.aisle, 'Seasonings');
+  assert.equal(C.tracksMacros(salt), false);
+  assert.equal(C.needsMacros(salt), false);
+  const paprika = C.makeIngredient({ name: 'Paprika', aisle: 'Seasonings' }, 'own-p');
+  assert.equal(C.needsMacros(paprika), false);
+  const stock = C.makeIngredient({ name: 'Stock cube', aisle: 'Pantry', noMacros: true }, 'own-s');
+  assert.equal(stock.noMacros, true);
+  assert.equal(C.needsMacros(stock), false);
+  const tofu = C.makeIngredient({ name: 'Tofu', aisle: 'Pantry' }, 'own-t');
+  assert.equal(C.needsMacros(tofu), true);
+  assert.equal('noMacros' in tofu, false);
+  // The switch can be turned off and back on, and leaving it out keeps it as it was.
+  let custom = C.editIngredient([], [tofu], 'own-t', { noMacros: true });
+  assert.equal(custom[0].noMacros, true);
+  custom = C.editIngredient(custom, custom, 'own-t', { name: 'Firm tofu' });
+  assert.equal(custom[0].noMacros, true);
+  custom = C.editIngredient(custom, custom, 'own-t', { noMacros: false });
+  assert.equal('noMacros' in custom[0], false);
+  assert.equal(C.defaultUseBy(salt, '2026-01-01'), '2027-01-01');
+});
