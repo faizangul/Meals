@@ -219,7 +219,7 @@ details.more summary{cursor:pointer;list-style:none;color:var(--accent);font-wei
 <input type="file" id="file" hidden>
 <script type="module">
 import * as C from './core.js';
-const BUILD = 23;
+const BUILD = 24;
 // Same storage as before, so nothing already on the phone is lost.
 const KS = 'meals.state.v1', KR = 'meals.recipes.v1', KC = 'meals.catalogue.v1';
 const load = (k, d) => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch { return d; } };
@@ -758,19 +758,20 @@ const shopNow = () => C.nextShop(recipes, st.adjust, cat, st.prices, st.pantry, 
 function renderShop() {
   const l = shopNow(), ticked = new Set(st.ticked), regular = recipes.filter((r) => r.weekly);
   const mode = ['store', 'aisle', 'recipe'].includes(st.shopBy) ? st.shopBy : 'store';
-  const why = (row) => [row.recipes.length && !(mode === 'recipe' && row.recipes.length === 1) ? `for ${C.listWords(row.recipes)}` : '', row.low ? 'below your minimum' : '', row.added ? 'added by you' : ''].filter(Boolean).join(' · ');
+  const forWhat = (row, group) => { if (mode !== 'recipe') return `for ${C.listWords(row.recipes)}`; const rest = row.recipes.filter((x) => x !== group); return rest.length ? `also for ${C.listWords(rest)}` : ''; };
+  const why = (row, group) => [row.recipes.length ? forWhat(row, group) : '', row.low ? 'below your minimum' : '', row.added ? 'added by you' : ''].filter(Boolean).join(' · ');
   const nTicked = l.buy.filter((x) => ticked.has(x.ingredient.id)).length;
   const groups = mode === 'store' ? C.byStore(l.buy, st.stores).map((g) => ({ ...g, name: g.store })) : mode === 'recipe' ? C.byRecipe(l.buy).map((g) => ({ ...g, name: g.recipe })) : null;
-  const shopRow = (row) => {
+  const shopRow = (row, group) => {
     const id = row.ingredient.id, on = ticked.has(id), where = st.stores[id];
     const tag = `<div class="row wrap" style="gap:6px 14px;margin-top:5px"><button class="storetag ${where ? '' : 'none'}" style="margin:0" data-a="store" data-v="${esc(id)}">${where ? `${esc(where)} ▾` : '+ Where to buy'}</button>${row.added ? `<button class="link" style="min-height:28px" data-a="sxoff" data-v="${esc(id)}">Take off list</button>` : ''}</div>`;
-    return `<div class="shopline"><button class="tick" data-a="tick" data-v="${esc(id)}" aria-pressed="${on}" aria-label="Got ${esc(row.ingredient.name)}" style="padding:2px 0"><span class="check ${on ? 'on' : ''}">${on ? '✓' : ''}</span></button><div class="grow ${on ? 'done' : ''}"><b>${esc(row.ingredient.name)}</b>${noteOf(id) ? `<div class="small mute">Last: ${esc(noteOf(id))}</div>` : ''}<div class="small mute">${row.packs} × ${esc(row.packLabel || row.ingredient.packLabel)}${mode !== 'aisle' ? ` · ${esc(row.ingredient.aisle)}` : ''}${why(row) ? ` · ${esc(why(row))}` : ''}</div>${tag}</div><div class="right">${row.cost == null ? `<button class="link" data-a="price" data-v="${esc(id)}">Add price</button>` : `<span class="num">${C.aud(row.cost)}</span>`}</div></div>`;
+    return `<div class="shopline"><button class="tick" data-a="tick" data-v="${esc(id)}" aria-pressed="${on}" aria-label="Got ${esc(row.ingredient.name)}" style="padding:2px 0"><span class="check ${on ? 'on' : ''}">${on ? '✓' : ''}</span></button><div class="grow ${on ? 'done' : ''}"><b>${esc(row.ingredient.name)}</b>${noteOf(id) ? `<div class="small mute">Last: ${esc(noteOf(id))}</div>` : ''}<div class="small mute">${row.packs} × ${esc(row.packLabel || row.ingredient.packLabel)}${mode !== 'aisle' ? ` · ${esc(row.ingredient.aisle)}` : ''}${why(row, group) ? ` · ${esc(why(row, group))}` : ''}</div>${tag}</div><div class="right">${row.cost == null ? `<button class="link" data-a="price" data-v="${esc(id)}">Add price</button>` : `<span class="num">${C.aud(row.cost)}</span>`}</div></div>`;
   };
   let listHtml;
   if (!l.buy.length) listHtml = '<div class="empty" style="padding:28px 8px"><h2>Nothing to buy</h2><p style="margin-top:6px">Your pantry covers your regular meals.</p></div>';
-  else if (groups) listHtml = groups.map((g) => `<div class="storehead"><b>${esc(g.name)}</b><span>${g.rows.length} ${plural('item', g.rows.length)}${g.cost ? ` · ${C.aud(g.cost)}` : ''}${g.unpriced ? ` + ${g.unpriced} unpriced` : ''}</span></div><div class="list">${g.rows.map(shopRow).join('')}</div>`).join('');
+  else if (groups) listHtml = groups.map((g) => `<div class="storehead"><b>${esc(g.name)}</b><span>${g.rows.length} ${plural('item', g.rows.length)}${g.cost ? ` · ${C.aud(g.cost)}` : ''}${g.unpriced ? ` + ${g.unpriced} unpriced` : ''}</span></div><div class="list">${g.rows.map((row) => shopRow(row, g.name)).join('')}</div>`).join('');
   else { const groups = {}; for (const row of l.buy) (groups[row.ingredient.aisle] ||= []).push(row); listHtml = Object.entries(groups).map(([a, xs]) => `<h3>${esc(a)}</h3><div class="list">${xs.map(shopRow).join('')}</div>`).join(''); }
-  const bars = groups ? groups.filter((g) => g.cost > 0).map((g) => ({ name: g.name, v: g.cost })) : l.byAisle.map((x) => ({ name: x.aisle, v: x.cost }));
+  const bars = groups && mode === 'store' ? groups.filter((g) => g.cost > 0).map((g) => ({ name: g.name, v: g.cost })) : l.byAisle.map((x) => ({ name: x.aisle, v: x.cost }));
   app.innerHTML = `<div class="head"><h1>Shop</h1>${gear}</div>
   <div class="card"><div class="small mute">Next shop</div><div class="big">${C.aud(l.total)}</div><div class="small ${l.absent.length ? 'hot' : 'mute'}" style="margin-top:2px">${l.buy.length} ${plural('item', l.buy.length)}${l.absent.length ? ` · plus ${l.absent.length} without a price` : ''}</div>
   ${bars.length > 1 ? `<div style="margin-top:12px">${hbars(bars, C.aud)}</div>` : ''}</div>

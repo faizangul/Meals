@@ -1,7 +1,7 @@
 // Meals: all the sums and decisions, with no screen code, so they can be tested.
 
 // Raised with BUILD in index.html and CACHE in sw.js, which checks that all three match before switching over.
-export const VERSION = 23;
+export const VERSION = 24;
 
 // How long a rating keeps a recipe out of the rotation, in days.
 export const REPEAT_DAYS = { 5: 7, 4: 14, 3: 30, 2: 75, 1: Infinity };
@@ -975,25 +975,24 @@ export function byStore(buy, stores) {
   })).sort((a, b) => (a.store === ANY_STORE) - (b.store === ANY_STORE) || b.rows.length - a.rows.length || a.store.localeCompare(b.store));
 }
 
-// The shopping list split by meal. Things only one meal needs sit under that meal; things two or more share
-// get their own group, so each item shows once and the subtotals add up to the trip. Low or added-by-hand go last.
-export const SEVERAL_MEALS = 'For several meals';
+// The shopping list split by meal. An item two meals share shows under both (ticking it once ticks both),
+// so a meal's subtotal is what that meal needs, and the subtotals can add up to more than the trip.
+// Low or added-by-hand go last.
 export const NO_MEAL = 'Not for a meal';
 export function byRecipe(buy) {
   const groups = new Map();
   for (const row of buy) {
-    const n = row.recipes?.length || 0;
-    const g = n === 1 ? row.recipes[0] : n > 1 ? SEVERAL_MEALS : NO_MEAL;
-    if (!groups.has(g)) groups.set(g, []);
-    groups.get(g).push(row);
+    for (const g of row.recipes?.length ? row.recipes : [NO_MEAL]) {
+      if (!groups.has(g)) groups.set(g, []);
+      groups.get(g).push(row);
+    }
   }
-  const rank = (g) => (g === SEVERAL_MEALS ? 1 : g === NO_MEAL ? 2 : 0);
   return [...groups].map(([recipe, rows]) => ({
     recipe,
     rows: rows.sort((a, b) => a.ingredient.aisle.localeCompare(b.ingredient.aisle) || a.ingredient.name.localeCompare(b.ingredient.name)),
     cost: rows.reduce((n, r) => n + (r.cost ?? 0), 0),
     unpriced: rows.filter((r) => r.cost == null).length,
-  })).sort((a, b) => rank(a.recipe) - rank(b.recipe) || a.recipe.localeCompare(b.recipe));
+  })).sort((a, b) => (a.recipe === NO_MEAL) - (b.recipe === NO_MEAL) || a.recipe.localeCompare(b.recipe));
 }
 
 // ---------- One list of items: the pantry holds everything you've priced, set a store for, or use in your own
