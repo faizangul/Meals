@@ -219,18 +219,18 @@ details.more summary{cursor:pointer;list-style:none;color:var(--accent);font-wei
 <input type="file" id="file" hidden>
 <script type="module">
 import * as C from './core.js';
-const BUILD = 19;
+const BUILD = 20;
 // Same storage as before, so nothing already on the phone is lost.
 const KS = 'meals.state.v1', KR = 'meals.recipes.v1', KC = 'meals.catalogue.v1';
 const load = (k, d) => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch { return d; } };
 const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { toast('Could not save on this device'); return false; } };
-const blank = () => ({ onboarded: true, mode: 'casual', target: { kcal: 2000, p: 150, c: 200, f: 60, meals: 3 }, diet: [], history: {}, adjust: {}, plan: [], checked: {}, have: [], prices: {}, pantry: {}, custom: [], week: null, code: '', batches: [], log: [], waste: [], extra: [], ticked: [], stores: {}, shopBy: 'store' });
+const blank = () => ({ onboarded: true, mode: 'casual', target: { kcal: 2000, p: 150, c: 200, f: 60, meals: 3 }, diet: [], history: {}, adjust: {}, plan: [], checked: {}, have: [], prices: {}, pantry: {}, custom: [], week: null, code: '', batches: [], log: [], waste: [], extra: [], ticked: [], stores: {}, shopBy: 'store', dropped: [] });
 const st = Object.assign(blank(), load(KS, {}));
 function migrate() {
   st.pantry ||= {};
   for (const id of st.have || []) st.pantry[id] ||= { g: null };
   st.have = [];
-  for (const k of ['custom', 'batches', 'log', 'waste', 'extra', 'ticked']) if (!Array.isArray(st[k])) st[k] = [];
+  for (const k of ['custom', 'batches', 'log', 'waste', 'extra', 'ticked', 'dropped']) if (!Array.isArray(st[k])) st[k] = [];
   st.target ||= blank().target;
   if (!st.stores || typeof st.stores !== 'object' || Array.isArray(st.stores)) st.stores = {};
 }
@@ -241,7 +241,9 @@ let base = [], rows = [], cat = new Map();
 const rebuildCat = () => { rows = C.withOwn(st.custom, base); cat = C.indexCatalogue(rows); };
 const persist = () => save(KS, st);
 // One list: anything priced, given a store, on the shop list or in your own and regular meals is in the pantry.
-const syncItems = () => { st.pantry = C.ensureInPantry(st.pantry, C.itemsInUse(st, recipes), cat); };
+const syncItems = () => { st.pantry = C.ensureInPantry(st.pantry, C.itemsInUse(st, recipes), cat, new Set(st.dropped)); };
+// You brought a deleted item back (added, priced, shopped for or put in a meal), so it's in the list again.
+const bringBack = (ids) => { st.dropped = C.undrop(st.dropped, ids.filter(Boolean)); };
 // A typed name: the item you already have by that name, or a new one of your own.
 function itemNamed(name) {
   const { ing, made } = C.findOrMake(name, rows);
@@ -561,7 +563,7 @@ function saveBuilt() {
   recipes = old ? recipes.map((x) => (x === old ? r : x)) : [...recipes, r];
   if (!save(KR, recipes)) return;
   const had = new Set(Object.keys(st.pantry).filter((id) => st.pantry[id].g !== 0));
-  syncItems(); persist();
+  bringBack(r.items.map((it) => it.ing)); syncItems(); persist();
   draft = null; closeSheet(); cookFilter = 'all'; render(); toast(old ? 'Meal saved' : 'Meal added');
   mealStockSheet(r.id, had);
 }
@@ -681,7 +683,7 @@ function saveAdd() {
   if (note) st.pantry[ing.id].note = note;
   const where = C.storeName($('#pa-store').value, st.stores);
   if (where) st.stores = { ...st.stores, [ing.id]: where };
-  persist(); closeSheet(); render(); toast(`${ing.name} added`);
+  bringBack([ing.id]); persist(); closeSheet(); render(); toast(`${ing.name} added`);
 }
 function saveDetails(id) {
   const ing = cat.get(id), old = st.pantry[id] || {}, unit = $('#pi-unit').value, same = unit === niceUnit(ing, old.g ?? old.min ?? 0);
@@ -771,7 +773,7 @@ function storeSheet(id, back) {
 function setStore(id, name) {
   const s = C.storeName(name, st.stores);
   st.stores = { ...st.stores };
-  if (s) st.stores[id] = s; else delete st.stores[id];
+  if (s) { st.stores[id] = s; bringBack([id]); } else delete st.stores[id];
   syncItems(); persist();
   const back = storeBack;
   closeSheet(); render();
@@ -871,9 +873,12 @@ async function exportFile(name, data) {
 }
 // Deleting takes the item out completely (amount, use-by, minimum, note). Prices and your own ingredients stay.
 function delPantry(ids) {
-  const gone = new Set(ids);
-  st.pantry = Object.fromEntries(Object.entries(st.pantry).filter(([id]) => !gone.has(id)));
-  persist(); render(); toast(ids.length === 1 ? `${cat.get(ids[0])?.name || 'Item'} deleted` : `${ids.length} items deleted`);
+  const d = C.dropItems(st, ids, recipes);
+  const { usedIn, ...rest } = d;
+  Object.assign(st, rest);
+  persist(); render();
+  const what = ids.length === 1 ? cat.get(ids[0])?.name || 'Item' : `${ids.length} items`;
+  toast(usedIn.length ? `${what} deleted. ${C.listWords(usedIn.slice(0, 2))}${usedIn.length > 2 ? ' and others' : ''} will show it as missing` : `${what} deleted`);
 }
 const addTo = (field, id) => { if (!st[field].includes(id)) st[field] = [...st[field], id]; };
 
@@ -915,7 +920,7 @@ const A = {
     for (const k of ['kcal', 'p', 'c', 'f']) r[k] = v(k);
     r.ownMacros = true; delete r.noMacros; save(KR, recipes); render(); recipeSheet(r.id); toast('Saved');
   },
-  lackshop: (e) => { const r = byId(e.dataset.v); for (const x of C.canCook(r, adj(r.id), cat, st.pantry).items) if (x.state !== 'ok') addTo('extra', x.ingredient.id); syncItems(); persist(); toast('Added to shop list'); },
+  lackshop: (e) => { const r = byId(e.dataset.v); for (const x of C.canCook(r, adj(r.id), cat, st.pantry).items) if (x.state !== 'ok') { addTo('extra', x.ingredient.id); bringBack([x.ingredient.id]); } syncItems(); persist(); toast('Added to shop list'); },
   newmeal: () => { draft = { name: '', servings: 1, rows: [blankRow(), blankRow(), blankRow()], macros: { kcal: '', p: '', c: '', f: '' }, steps: '', weekly: false }; builderSheet(); },
   editmeal: (e) => { const r = byId(e.dataset.v); draft = C.draftFrom(r, cat); draft.rows.push(blankRow()); builderSheet(); },
   browadd: () => { syncDraft(); draft.rows.push(blankRow()); builderSheet(true); document.querySelectorAll('.brow [data-br="name"]')[draft.rows.length - 1]?.focus(); },
@@ -935,7 +940,7 @@ const A = {
   premove: (e) => { if (!e.dataset.sure) { e.dataset.sure = '1'; e.textContent = 'Tap again to delete'; return; } delPantry([e.dataset.v]); closeSheet(); },
   pedit: () => { pedit = !pedit; render(); },
   pdel: (e) => { if (!e.dataset.sure) { e.dataset.sure = '1'; e.textContent = 'Sure?'; return; } delPantry([e.dataset.v]); },
-  pclear: () => delPantry(Object.keys(st.pantry).filter((id) => st.pantry[id].g === 0)),
+  pclear: (e) => { if (!e.dataset.sure) { e.dataset.sure = '1'; e.textContent = 'Tap again: this also removes their prices and stores'; return; } delPantry(Object.keys(st.pantry).filter((id) => st.pantry[id].g === 0)); },
   unwaste: (e) => { Object.assign(st, C.undoWaste(st, e.dataset.v)); persist(); render(); toast('Put back'); },
   toshop: (e) => { const id = e.dataset.v; if (st.extra.includes(id)) st.extra = st.extra.filter((x) => x !== id); else addTo('extra', id); persist(); itemSheet(id, true); },
   tick: (e) => { const id = e.dataset.v; st.ticked = st.ticked.includes(id) ? st.ticked.filter((x) => x !== id) : [...st.ticked, id]; persist(); render(); },
@@ -943,11 +948,12 @@ const A = {
     const l = shopNow(), got = l.buy.filter((x) => st.ticked.includes(x.ingredient.id));
     for (const row of got) st.pantry = C.addToPantry(st.pantry, row.ingredient, row.packs * row.packG, today());
     const ids = new Set(got.map((x) => x.ingredient.id));
+    bringBack([...ids]);
     for (const id of ids) if (st.pantry[id]) st.pantry[id].at = Date.now();
     st.extra = st.extra.filter((x) => !ids.has(x)); st.ticked = [];
     persist(); render(); toast(`${got.length} ${plural('item', got.length)} in your pantry`);
   },
-  sxadd: () => { const ing = itemNamed($('#sx-name').value); if (!ing) { toast('Type an item'); return; } addTo('extra', ing.id); syncItems(); persist(); render(); toast(`${ing.name} on your list`); },
+  sxadd: () => { const ing = itemNamed($('#sx-name').value); if (!ing) { toast('Type an item'); return; } addTo('extra', ing.id); bringBack([ing.id]); syncItems(); persist(); render(); toast(`${ing.name} on your list`); },
   sxoff: (e) => { st.extra = st.extra.filter((x) => x !== e.dataset.v); st.ticked = st.ticked.filter((x) => x !== e.dataset.v); persist(); render(); },
   price: (e) => priceSheet(e.dataset.v),
   store: (e) => storeSheet(e.dataset.v, e.dataset.back),
@@ -957,7 +963,7 @@ const A = {
     const id = e.dataset.v, price = num($('#pr-price').value), amount = num($('#pr-amount').value);
     if (!(price >= 0 && amount > 0)) { toast('Fill in the price and amount'); return; }
     st.prices = { ...st.prices, [id]: { ...st.prices[id], price, amount, unit: $('#pr-unit').value, at: Date.now() } };
-    syncItems(); persist(); closeSheet(); render(); toast('Price saved');
+    bringBack([id]); syncItems(); persist(); closeSheet(); render(); toast('Price saved');
   },
   proff: (e) => { const { [e.dataset.v]: x, ...rest } = st.prices; st.prices = rest; persist(); closeSheet(); render(); },
   pxadd: () => { const ing = itemNamed($('#px-name').value); if (!ing) { toast('Type an item'); return; } persist(); priceSheet(ing.id); },

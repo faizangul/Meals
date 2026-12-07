@@ -1,7 +1,7 @@
 // Meals: all the sums and decisions, with no screen code, so they can be tested.
 
 // Raised with BUILD in index.html and CACHE in sw.js, which checks that all three match before switching over.
-export const VERSION = 19;
+export const VERSION = 20;
 
 // How long a rating keeps a recipe out of the rotation, in days.
 export const REPEAT_DAYS = { 5: 7, 4: 14, 3: 30, 2: 75, 1: Infinity };
@@ -969,10 +969,11 @@ export function byStore(buy, stores) {
 
 // ---------- One list of items: the pantry holds everything you've priced, set a store for, or use in your own
 // and regular meals. Ones you don't have sit there as none (g: 0), so you can edit them, price them and shop for them.
-export function ensureInPantry(pantry, ids, cat) {
+// skip: items you deleted. They stay out until you add, price, shop for or cook with them again yourself.
+export function ensureInPantry(pantry, ids, cat, skip = new Set()) {
   let next = pantry;
   for (const id of ids) {
-    if (!id || next[id] || !cat.has(id) || cat.get(id).free) continue;
+    if (!id || next[id] || skip.has(id) || !cat.has(id) || cat.get(id).free) continue;
     if (next === pantry) next = { ...pantry };
     next[id] = { g: 0 };
   }
@@ -991,3 +992,17 @@ export function findOrMake(name, rows, now = Date.now()) {
   const found = rows.find((x) => x.id !== 'water' && x.name.toLowerCase() === label.toLowerCase());
   return found ? { ing: found, made: false } : { ing: makeIngredient({ name: label, aisle: 'Pantry' }, `own-${now.toString(36)}`), made: true };
 }
+
+// Deleting an item: out of the pantry, its price, its store and the shop list, and remembered so it isn't put back.
+// Meals that use it keep it; they show it as missing.
+export function dropItems(st, ids, recipes = []) {
+  const gone = new Set(ids);
+  const keep = (o) => Object.fromEntries(Object.entries(o || {}).filter(([id]) => !gone.has(id)));
+  const usedIn = recipes.filter((r) => r.items?.some((it) => gone.has(it.ing))).map((r) => r.name);
+  return {
+    pantry: keep(st.pantry), prices: keep(st.prices), stores: keep(st.stores),
+    extra: (st.extra || []).filter((id) => !gone.has(id)), ticked: (st.ticked || []).filter((id) => !gone.has(id)),
+    dropped: [...new Set([...(st.dropped || []), ...ids])], usedIn,
+  };
+}
+export const undrop = (dropped, ids) => (dropped || []).filter((id) => !ids.includes(id));

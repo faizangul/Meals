@@ -217,3 +217,18 @@ test('everything priced, stored, on the list or in your own meals is in the pant
   assert.equal(fresh.ing.name, 'Dragon fruit');
   assert.equal(C.findOrMake('  ', ingredients).ing, null);
 });
+
+test('a deleted item stays deleted until you bring it back yourself', () => {
+  const meal = { id: 'm', name: 'Oats bowl', own: true, items: [{ ing: 'oats' }] };
+  const st0 = { pantry: { oats: { g: 0 }, rice_dry: { g: 100 } }, prices: { oats: { price: 2, amount: 1, unit: 'kg' } }, stores: { oats: 'Aldi' }, extra: ['oats'], ticked: ['oats'], dropped: [] };
+  const d = C.dropItems(st0, ['oats'], [meal]);
+  assert.equal(d.pantry.oats, undefined);
+  assert.deepEqual([d.prices, d.stores, d.extra, d.ticked], [{}, {}, [], []]);
+  assert.deepEqual(d.dropped, ['oats']);
+  assert.deepEqual(d.usedIn, ['Oats bowl']);
+  const st1 = { ...st0, ...d };
+  const again = C.ensureInPantry(st1.pantry, C.itemsInUse(st1, [meal]), cat, new Set(st1.dropped));
+  assert.equal(again.oats, undefined, 'the meal using it does not bring it back');
+  const back = C.ensureInPantry(st1.pantry, C.itemsInUse(st1, [meal]), cat, new Set(C.undrop(st1.dropped, ['oats'])));
+  assert.deepEqual(back.oats, { g: 0 });
+});
