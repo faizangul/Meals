@@ -1,7 +1,7 @@
 // Meals: all the sums and decisions, with no screen code, so they can be tested.
 
 // Raised with BUILD in index.html and CACHE in sw.js, which checks that all three match before switching over.
-export const VERSION = 20;
+export const VERSION = 21;
 
 // How long a rating keeps a recipe out of the rotation, in days.
 export const REPEAT_DAYS = { 5: 7, 4: 14, 3: 30, 2: 75, 1: Infinity };
@@ -757,7 +757,8 @@ export async function unlockPack(box, code) {
 
 // Things a recipe needs to be bought or kept for. Salt, oil spray, spices, tap water, optional
 // and "to taste" lines don't decide whether a meal can be cooked: nobody counts them.
-const counts = (it) => it.ingredient && !it.optional && !it.ingredient.free && !it.ingredient.staple && it.totalG > 0;
+// Staples (salt, spices, oil spray) count in your own meals, and in any recipe once you keep them in the pantry.
+const counts = (it, recipe, pantry) => it.ingredient && !it.optional && !it.ingredient.free && it.totalG > 0 && (!it.ingredient.staple || recipe.own || !!pantry[it.ingredient.id]);
 
 // Can this be cooked from the pantry? serves is how many serves the pantry covers (up to the recipe's).
 // An amount of null means "some, not counted" and is treated as enough.
@@ -766,7 +767,7 @@ export function canCook(recipe, adj, cat, pantry = {}) {
   const items = [];
   let fit = Infinity;
   for (const it of v.items) {
-    if (!counts(it)) continue;
+    if (!counts(it, recipe, pantry)) continue;
     const e = pantry[it.ingredient.id];
     const have = !e ? 0 : e.g == null ? Infinity : e.g;
     const state = have >= it.totalG - 0.05 ? 'ok' : have > 0 ? 'short' : 'missing';

@@ -232,3 +232,14 @@ test('a deleted item stays deleted until you bring it back yourself', () => {
   const back = C.ensureInPantry(st1.pantry, C.itemsInUse(st1, [meal]), cat, new Set(C.undrop(st1.dropped, ['oats'])));
   assert.deepEqual(back.oats, { g: 0 });
 });
+
+test('salt and other staples count in your own meals, and in book recipes once you keep them in the pantry', () => {
+  const own = { ...stew, own: true };
+  const pantry = { chicken_breast: { g: 600 }, rice_dry: { g: 1000 }, spinach: { g: 100 } };
+  assert.equal(C.canCook(stew, {}, cat, pantry).ok, true, 'book recipe, salt not tracked: ignored');
+  const mine = C.canCook(own, {}, cat, pantry);
+  assert.deepEqual(mine.missing, [cat.get(salt).name]);
+  assert.equal(mine.items.length, 4);
+  assert.deepEqual(C.canCook(stew, {}, cat, { ...pantry, [salt]: { g: 0 } }).missing, [cat.get(salt).name], 'tracked in pantry: counted');
+  assert.equal(C.canCook(own, {}, cat, { ...pantry, [salt]: { g: null } }).ok, true, '"some" salt is enough');
+});
