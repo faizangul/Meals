@@ -13,6 +13,7 @@ const ingredients = x.items.filter((i) => i.mine).map((i) => ({
   id: i.id, name: i.name, aisle: i.section,
   ...(i.macrosPer100g ? { kcal: i.macrosPer100g.kcal, p: i.macrosPer100g.protein, c: i.macrosPer100g.carbs, f: i.macrosPer100g.fat } : {}),
   ...(i.pieceG ? { each: i.pieceG } : {}),
+  ...(i.keepsDays ? { keeps: i.keepsDays } : {}),
   ...(!i.trackMacros && i.section !== 'Seasonings' ? { noMacros: true } : {}),
 }));
 const custom = ingredients.map((raw) => C.makeIngredient(raw, raw.id));

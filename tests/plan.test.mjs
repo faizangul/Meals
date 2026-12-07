@@ -197,3 +197,40 @@ test('loading a saved setup replaces its items, prices, stores and plan, and lea
   assert.deepEqual(x.dropped, []);
   assert.equal(x.recipes.length, 1);
 });
+
+test('a batch is eaten until the same meal is cooked again', () => {
+  // Sunday and Thursday cooks, 4 serves eaten over 4 days: Sun–Wed, then Thu–Sat.
+  const cook = { Bowl: { days: [0, 4], over: 4 } };
+  const p = C.cookPlan([bowl], {}, cook, cat, {}, {}, '2026-12-13', 7);
+  const eating = p.timeline.map((d) => `${C.WEEKDAYS[C.weekdayOf(d.day)]}:${d.eating.map((e) => e.from.slice(8)).join('+')}`);
+  assert.deepEqual(eating, ['Sun:13', 'Mon:13', 'Tue:13', 'Wed:13', 'Thu:17', 'Fri:17', 'Sat:17']);
+});
+
+test('a one-serve meal eaten fresh today counts as made, so it is not bought again', () => {
+  const egg = { ...meal('Egg', [['chicken_breast', 100]]), servings: 1 };
+  const cook = { Egg: { days: [0, 1, 2, 3, 4, 5, 6], over: 1 } };
+  const log = [{ id: 'x', meal: 'Egg', day: MON, serves: 1 }];
+  const p = C.cookPlan([egg], {}, cook, cat, {}, { chicken_breast: { g: 0 } }, MON, 2, [], { log });
+  assert.equal(p.timeline[0].cooks[0].cooked, true);
+  // Only tomorrow's breakfast needs buying.
+  assert.equal(p.shops.length, 1);
+  assert.equal(p.shops[0].buy[0].g, 100);
+  // Eating a serve from a batch is not making it.
+  const q = C.cookPlan([egg], {}, cook, cat, {}, {}, MON, 1, [], { log: [{ ...log[0], batch: 'b' }] });
+  assert.equal(q.timeline[0].cooks[0].cooked, false);
+});
+
+test('an item can keep longer than its section, which saves a top-up', () => {
+  const salad = meal('Salad', [['own-tom', 35]], { servings: 1 });
+  const tom = C.makeIngredient({ name: 'Cherry Tomatoes', aisle: 'Fruit & veg', keeps: '10' }, 'own-tom');
+  assert.equal(tom.keeps, 10);
+  assert.equal(C.keepsFor(tom), 10);
+  assert.equal(C.keepsFor({ aisle: 'Fruit & veg' }), 5);
+  const cat2 = C.indexCatalogue([tom, ...ingredients]);
+  const cook = { Salad: { days: [5], over: 1 } }; // Friday, six days after Saturday's shop
+  const fresh = C.cookPlan([salad], {}, cook, C.indexCatalogue([{ ...tom, keeps: undefined }, ...ingredients]), {}, {}, '2026-12-12', 7, [], { shopDay: 6 });
+  assert.equal(fresh.shops[0].top, true);
+  const keeps = C.cookPlan([salad], {}, cook, cat2, {}, {}, '2026-12-12', 7, [], { shopDay: 6 });
+  assert.equal(keeps.shops[0].top, false);
+  assert.equal(C.editIngredient([tom], [tom], 'own-tom', { keeps: '' })[0].keeps, undefined);
+});

@@ -1,7 +1,7 @@
 // Meals: all the sums and decisions, with no screen code, so they can be tested.
 
 // Raised with BUILD in index.html and CACHE in sw.js, which checks that all three match before switching over.
-export const VERSION = 28;
+export const VERSION = 29;
 
 // How long a rating keeps a recipe out of the rotation, in days.
 export const REPEAT_DAYS = { 5: 7, 4: 14, 3: 30, 2: 75, 1: Infinity };
@@ -376,7 +376,9 @@ export function daysBetween(from, to) { const a = parts(from), b = parts(to); re
 // Rough fridge or cupboard life once bought, by aisle. Shown as estimates the person can change.
 export const SHELF_DAYS = { 'Fruit & veg': 5, 'Meat & seafood': 3, 'Dairy & eggs': 7, 'Bakery & wraps': 5, Frozen: 90, Pantry: 180, 'Sauces & spreads': 120, 'Spices & baking': 270, Seasonings: 365 };
 export const PERISHABLE = new Set(['Fruit & veg', 'Meat & seafood', 'Dairy & eggs', 'Bakery & wraps']);
-export const defaultUseBy = (ing, today) => addDays(today, SHELF_DAYS[ing?.aisle] ?? 7);
+// An item can say how long it keeps once bought (ing.keeps, in days); otherwise its section's usual time.
+export const keepsFor = (ing) => (ing?.keeps > 0 ? ing.keeps : SHELF_DAYS[ing?.aisle] ?? 7);
+export const defaultUseBy = (ing, today) => addDays(today, keepsFor(ing));
 
 // pantry: { ingredientId: { g, useBy, min } }. g null means "some, amount unknown", treated as enough.
 export function addToPantry(pantry, ing, g, today, useBy) {
@@ -648,6 +650,7 @@ export function makeIngredient(input, id) {
     rx: escapeRx(name.toLowerCase()), each, tsp: null, serving: null, staple: false,
     pack: each || 100, packLabel: each ? '1 piece' : '100 g',
     ...(input.noMacros ? { noMacros: true } : {}),
+    ...(num(input.keeps) > 0 ? { keeps: Math.round(num(input.keeps)) } : {}),
   };
 }
 // Yours come first, so a recipe line like "tofu" finds your tofu.
@@ -668,6 +671,7 @@ export function editIngredient(custom, rows, id, input) {
     kcal: num(input.kcal, 0), p: num(input.p, 0), c: num(input.c, 0), f: num(input.f, 0), each,
   };
   if (input.noMacros !== undefined) { if (input.noMacros) next.noMacros = true; else delete next.noMacros; }
+  if (input.keeps !== undefined) { const k = Math.round(num(input.keeps, 0)); if (k > 0) next.keeps = k; else delete next.keeps; }
   if (!cur.own || name !== cur.name) next.rx = cur.own ? escapeRx(name.toLowerCase()) : `${cur.rx}|${escapeRx(name.toLowerCase())}`;
   // A made-up item's pack follows its piece weight; a built-in keeps its usual pack.
   if (cur.id.startsWith('own-') && (cur.pack === 100 || cur.pack === cur.each)) Object.assign(next, { pack: each || 100, packLabel: each ? '1 piece' : '100 g' });
@@ -1058,20 +1062,21 @@ function cookNeeds(recipe, adj, cat, prices) {
 // the cook (or today). Shop days are picked greedily: the latest day that covers the most of them.
 // Pantry entries with g: null ("some") count as enough. Bought amounts are whole packs; leftovers carry on.
 // batches: what you've cooked. A planned cook you've already made that day keeps its place (and its eating days)
-// but takes nothing more, since cooking it already came out of the pantry.
+// but takes nothing more, since cooking it already came out of the pantry. opts.log: eating it made fresh that
+// day (logged straight from the meal, not from a batch) counts as made too.
 // opts.shopDay (0 = Sun … 6 = Sat): one main shop a week on that day buys everything that keeps until it's cooked.
 // A top-up shop is added only when something wouldn't keep (or a cook comes before the first weekly shop).
 // opts.freeze: meat bought on the weekly shop goes in the freezer, so it keeps like frozen food.
 // Without shopDay, shop days are simply the fewest that keep everything fresh.
 export function cookPlan(recipes, adjust, cook, cat, prices, pantry, today, horizon = 14, batches = [], opts = {}) {
-  const shelfOf = (ing) => (opts.freeze && ing.aisle === 'Meat & seafood' ? SHELF_DAYS.Frozen : SHELF_DAYS[ing.aisle] ?? 7);
+  const shelfOf = (ing) => (opts.freeze && ing.aisle === 'Meat & seafood' && !(ing.keeps > SHELF_DAYS.Frozen) ? SHELF_DAYS.Frozen : keepsFor(ing));
   const meals = planned(recipes, cook);
   const cooks = [];
   for (let i = 0; i < horizon; i++) {
     const day = addDays(today, i), wd = weekdayOf(day);
     for (const r of meals) if (cook[r.id].days.includes(wd)) {
       const serves = Math.max(0.5, adjust?.[r.id]?.servings || r.servings || 1);
-      const cooked = (batches || []).some((b) => b.meal === r.id && b.day === day);
+      const cooked = (batches || []).some((b) => b.meal === r.id && b.day === day) || (opts.log || []).some((x) => x.meal === r.id && x.day === day && !x.batch);
       cooks.push({ day, recipe: r, serves, cooked, over: Math.max(1, Math.round(cook[r.id].over || 4)), need: cooked ? new Map() : cookNeeds(r, adjust?.[r.id] || {}, cat, prices) });
     }
   }
@@ -1145,7 +1150,9 @@ export function cookPlan(recipes, adjust, cook, cat, prices, pantry, today, hori
   const stock = new Map();
   const get = (id) => (stock.has(id) ? stock.get(id) : start(id));
   const byDay = new Map(shops.map((s) => [s.day, s]));
-  const ate = (c, day) => day >= c.day && day < addDays(c.day, c.over);
+  // A batch is eaten for its days, or until the same meal is cooked again, whichever comes first.
+  const until = new Map(cooks.map((c) => { const next = cooks.find((n) => n.recipe.id === c.recipe.id && n.day > c.day); const end = addDays(c.day, c.over); return [c, next && next.day < end ? next.day : end]; }));
+  const ate = (c, day) => day >= c.day && day < until.get(c);
   const timeline = [];
   for (let i = 0; i < horizon; i++) {
     const day = addDays(today, i);
@@ -1218,7 +1225,7 @@ export function exportForClaude(st, recipes, cat, today) {
     return {
       id, name: ing.name, section: ing.aisle, mine: !!ing.own, trackMacros: tracksMacros(ing),
       macrosPer100g: tracksMacros(ing) ? { kcal: ing.kcal, protein: ing.p, carbs: ing.c, fat: ing.f } : null,
-      pieceG: ing.each || null, brand: e.note || p?.brand || null, description: e.desc || null,
+      pieceG: ing.each || null, keepsDays: ing.keeps || null, brand: e.note || p?.brand || null, description: e.desc || null,
       store: st.stores?.[id] || null, price: p ? { price: p.price, amount: p.amount, unit: p.unit } : null,
       keepAtLeastG: e.min || null, onShopList: (st.extra || []).includes(id),
     };
