@@ -197,3 +197,23 @@ test("the page's own script parses, so a typo can't blank the app on the phone",
   writeFileSync(file, code);
   execFileSync(process.execPath, ['--check', file]);
 });
+
+test('everything priced, stored, on the list or in your own meals is in the pantry, without touching what is there', () => {
+  const mine = { id: 'm', own: true, items: [{ ing: 'oats' }, { ing: 'water' }, { ing: 'egg', optional: true }, { ing: null }] };
+  const book = { id: 'b', items: [{ ing: 'tofu_firm' }] };
+  const ids = C.itemsInUse({ prices: { rice_dry: {} }, stores: { spinach: 'Aldi' }, extra: ['egg'] }, [mine, book]);
+  assert.deepEqual(ids.sort(), ['egg', 'oats', 'rice_dry', 'spinach', 'water'].sort());
+  const before = { oats: { g: 500, useBy: DAY } };
+  const p = C.ensureInPantry(before, ids, cat);
+  assert.deepEqual(p.oats, { g: 500, useBy: DAY });
+  assert.deepEqual(p.rice_dry, { g: 0 });
+  assert.equal(p.water, undefined);
+  assert.equal(C.ensureInPantry(p, ids, cat), p, 'nothing new means the same object');
+  const known = C.findOrMake(' chicken BREAST ', ingredients);
+  assert.equal(known.ing.id, 'chicken_breast');
+  assert.equal(known.made, false);
+  const fresh = C.findOrMake('Dragon  fruit', ingredients, 7);
+  assert.equal(fresh.made, true);
+  assert.equal(fresh.ing.name, 'Dragon fruit');
+  assert.equal(C.findOrMake('  ', ingredients).ing, null);
+});

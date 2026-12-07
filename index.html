@@ -219,7 +219,7 @@ details.more summary{cursor:pointer;list-style:none;color:var(--accent);font-wei
 <input type="file" id="file" hidden>
 <script type="module">
 import * as C from './core.js';
-const BUILD = 18;
+const BUILD = 19;
 // Same storage as before, so nothing already on the phone is lost.
 const KS = 'meals.state.v1', KR = 'meals.recipes.v1', KC = 'meals.catalogue.v1';
 const load = (k, d) => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch { return d; } };
@@ -240,6 +240,14 @@ let recipes = load(KR, []);
 let base = [], rows = [], cat = new Map();
 const rebuildCat = () => { rows = C.withOwn(st.custom, base); cat = C.indexCatalogue(rows); };
 const persist = () => save(KS, st);
+// One list: anything priced, given a store, on the shop list or in your own and regular meals is in the pantry.
+const syncItems = () => { st.pantry = C.ensureInPantry(st.pantry, C.itemsInUse(st, recipes), cat); };
+// A typed name: the item you already have by that name, or a new one of your own.
+function itemNamed(name) {
+  const { ing, made } = C.findOrMake(name, rows);
+  if (made) { st.custom = [ing, ...st.custom]; rebuildCat(); }
+  return ing;
+}
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const $ = (s) => document.querySelector(s);
 const app = $('#app');
@@ -552,26 +560,29 @@ function saveBuilt() {
   const r = out.recipe, old = draft.id ? byId(draft.id) : null;
   recipes = old ? recipes.map((x) => (x === old ? r : x)) : [...recipes, r];
   if (!save(KR, recipes)) return;
+  const had = new Set(Object.keys(st.pantry).filter((id) => st.pantry[id].g !== 0));
+  syncItems(); persist();
   draft = null; closeSheet(); cookFilter = 'all'; render(); toast(old ? 'Meal saved' : 'Meal added');
-  mealStockSheet(r.id);
+  mealStockSheet(r.id, had);
 }
 // After saving a meal: its ingredients go into the pantry. Type what you have; blank means none at home yet.
-function mealStockSheet(rid) {
+function mealStockSheet(rid, had) {
   const r = byId(rid);
-  const ids = [...new Set(r.items.map((it) => it.ing).filter((id) => id && cat.has(id) && !cat.get(id).free && !st.pantry[id]))];
+  const ids = [...new Set(r.items.map((it) => it.ing).filter((id) => id && cat.has(id) && !cat.get(id).free && !had.has(id) && st.pantry[id]?.g === 0))];
   if (!ids.length) { recipeSheet(rid); return; }
-  sheet(`<h2>Add these to your pantry</h2><p class="small mute" style="margin-top:3px">So ${esc(r.name)} can be checked against what you have. Type how much is at home, or leave it blank for none.</p>
+  sheet(`<h2>Do you have any of these?</h2><p class="small mute" style="margin-top:3px">${esc(r.name)}'s ingredients are now in your Pantry. Type how much of each is at home, or leave it blank for none.</p>
   <div class="list" style="margin-top:12px">${ids.map((id) => { const ing = cat.get(id), u = ing.each ? 'pcs' : 'g'; return `<div class="brow" data-ms="${esc(id)}" style="grid-template-columns:minmax(0,1fr) 128px"><div class="nm"><b>${esc(ing.name)}</b>${C.hasMacros(ing) ? '' : ' <span class="small hot">new, no macros yet</span>'}</div><input data-ms-g inputmode="decimal" placeholder="None at home" aria-label="How much ${esc(ing.name)}"><select data-ms-u aria-label="Unit">${UNITS(ing).map(([v, n]) => `<option value="${v}" ${v === u ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></div>`; }).join('')}</div>
-  <button class="btn main wide" style="margin-top:16px" data-a="msgo" data-v="${esc(rid)}">Add ${ids.length} to pantry</button><p class="small mute" style="margin-top:8px;text-align:center">You can change any of these later in Pantry.</p>`);
+  <button class="btn main wide" style="margin-top:16px" data-a="msgo" data-v="${esc(rid)}">Save</button><p class="small mute" style="margin-top:8px;text-align:center">You can change any of these later in Pantry.</p>`);
 }
 function saveMealStock(rid) {
   let n = 0;
   for (const row of document.querySelectorAll('[data-ms]')) {
     const id = row.dataset.ms, ing = cat.get(id), v = num(row.querySelector('[data-ms-g]').value);
-    st.pantry = v > 0 ? C.addToPantry(st.pantry, ing, Math.round(toG(v, row.querySelector('[data-ms-u]').value, ing) * 100) / 100, today()) : { ...st.pantry, [id]: { g: 0 } };
+    if (!(v > 0)) continue;
+    st.pantry = C.addToPantry(st.pantry, ing, Math.round(toG(v, row.querySelector('[data-ms-u]').value, ing) * 100) / 100, today());
     st.pantry[id].at = Date.now(); n++;
   }
-  persist(); closeSheet(); render(); recipeSheet(rid); toast(`${n} ${plural('item', n)} in your pantry`);
+  persist(); closeSheet(); render(); recipeSheet(rid); toast(n ? `${n} ${plural('amount', n)} saved` : 'Saved as none at home');
 }
 
 // ---------- Pantry
@@ -588,7 +599,7 @@ function renderPantry() {
   const w = C.wasteSince(st.waste, monthStart());
   if (!all.length) { app.innerHTML = `<div class="head"><h1>Pantry</h1>${gear}</div><div class="empty"><h2>Nothing in here yet</h2><p style="margin:8px 0 16px">Add what's in your fridge and cupboard. Meals you log take it off, and Cook shows what you can make.</p><button class="btn main" data-a="padd">Add an item</button></div>`; return; }
   if ((pfilter === 'soon' && !soon.length) || (pfilter === 'low' && !low.size)) pfilter = 'all';
-  const ids = (pfilter === 'soon' ? soon : pfilter === 'low' ? [...low.keys()] : all).slice().sort((a, b) => cat.get(a).name.localeCompare(cat.get(b).name));
+  const ids = (pfilter === 'soon' ? soon : pfilter === 'low' ? [...low.keys()] : all).slice().sort((a, b) => (st.pantry[a]?.g === 0) - (st.pantry[b]?.g === 0) || cat.get(a).name.localeCompare(cat.get(b).name));
   const groups = {};
   for (const id of ids) (groups[cat.get(id).aisle] ||= []).push(id);
   const row = (id) => {
@@ -761,7 +772,7 @@ function setStore(id, name) {
   const s = C.storeName(name, st.stores);
   st.stores = { ...st.stores };
   if (s) st.stores[id] = s; else delete st.stores[id];
-  persist();
+  syncItems(); persist();
   const back = storeBack;
   closeSheet(); render();
   if (back === 'item') itemSheet(id);
@@ -792,7 +803,8 @@ function renderSettings() {
 function renderPrices() {
   const ids = Object.keys(st.prices).filter((id) => cat.has(id)).sort((a, b) => cat.get(a).name.localeCompare(cat.get(b).name));
   app.innerHTML = `<div class="head"><h1>Prices</h1><a class="iconbtn" href="#settings" aria-label="Back">‹</a></div>
-  <div class="row"><input id="px-name" list="ing-list" placeholder="Price another item" autocomplete="off"><button class="btn" data-a="pxadd">Add</button></div>${ingList()}
+  <div class="row"><input id="px-name" list="ing-list" placeholder="Item name, new or from the list" autocomplete="off"><button class="btn" data-a="pxadd">Add</button></div>${ingList()}
+  <p class="small mute" style="margin:8px 2px 0">Priced items are in your Pantry too, so each item only needs adding once.</p>
   <div class="list" style="margin-top:12px">${ids.map((id) => { const p = st.prices[id]; return `<button class="line" data-a="price" data-v="${esc(id)}"><div class="grow"><b>${esc(cat.get(id).name)}</b><div class="small mute">${C.aud(p.price)} for ${esc(C.amountLabel(p.amount, p.unit))}</div></div><span class="small mute num">${esc(C.unitPrice(p, cat.get(id)) || '')}</span><span class="chev">›</span></button>`; }).join('') || '<p class="also">No prices yet. Shop shows which items need one.</p>'}</div>`;
 }
 function calcSheet() {
@@ -816,7 +828,7 @@ function applyPack(data) {
   for (const r of incoming) { const old = byId(r.id); if (old && 'weekly' in old) r.weekly = old.weekly; if (old?.ownMacros) { for (const k of ['kcal', 'p', 'c', 'f']) r[k] = old[k]; r.ownMacros = true; delete r.noMacros; } }
   recipes = [...recipes.filter((r) => !ids.has(r.id)), ...incoming];
   if (!save(KR, recipes)) return false;
-  Object.assign(st, { custom: pack.custom, prices: pack.prices, pantry: pack.pantry, week: pack.week }); rebuildCat(); persist();
+  Object.assign(st, { custom: pack.custom, prices: pack.prices, pantry: pack.pantry, week: pack.week }); rebuildCat(); syncItems(); persist();
   toast(`${incoming.length} meals added`);
   return true;
 }
@@ -903,7 +915,7 @@ const A = {
     for (const k of ['kcal', 'p', 'c', 'f']) r[k] = v(k);
     r.ownMacros = true; delete r.noMacros; save(KR, recipes); render(); recipeSheet(r.id); toast('Saved');
   },
-  lackshop: (e) => { const r = byId(e.dataset.v); for (const x of C.canCook(r, adj(r.id), cat, st.pantry).items) if (x.state !== 'ok') addTo('extra', x.ingredient.id); persist(); toast('Added to shop list'); },
+  lackshop: (e) => { const r = byId(e.dataset.v); for (const x of C.canCook(r, adj(r.id), cat, st.pantry).items) if (x.state !== 'ok') addTo('extra', x.ingredient.id); syncItems(); persist(); toast('Added to shop list'); },
   newmeal: () => { draft = { name: '', servings: 1, rows: [blankRow(), blankRow(), blankRow()], macros: { kcal: '', p: '', c: '', f: '' }, steps: '', weekly: false }; builderSheet(); },
   editmeal: (e) => { const r = byId(e.dataset.v); draft = C.draftFrom(r, cat); draft.rows.push(blankRow()); builderSheet(); },
   browadd: () => { syncDraft(); draft.rows.push(blankRow()); builderSheet(true); document.querySelectorAll('.brow [data-br="name"]')[draft.rows.length - 1]?.focus(); },
@@ -935,7 +947,7 @@ const A = {
     st.extra = st.extra.filter((x) => !ids.has(x)); st.ticked = [];
     persist(); render(); toast(`${got.length} ${plural('item', got.length)} in your pantry`);
   },
-  sxadd: () => { const ing = byName($('#sx-name').value); if (!ing) { toast('Pick an item from the list'); return; } addTo('extra', ing.id); persist(); render(); },
+  sxadd: () => { const ing = itemNamed($('#sx-name').value); if (!ing) { toast('Type an item'); return; } addTo('extra', ing.id); syncItems(); persist(); render(); toast(`${ing.name} on your list`); },
   sxoff: (e) => { st.extra = st.extra.filter((x) => x !== e.dataset.v); st.ticked = st.ticked.filter((x) => x !== e.dataset.v); persist(); render(); },
   price: (e) => priceSheet(e.dataset.v),
   store: (e) => storeSheet(e.dataset.v, e.dataset.back),
@@ -945,10 +957,10 @@ const A = {
     const id = e.dataset.v, price = num($('#pr-price').value), amount = num($('#pr-amount').value);
     if (!(price >= 0 && amount > 0)) { toast('Fill in the price and amount'); return; }
     st.prices = { ...st.prices, [id]: { ...st.prices[id], price, amount, unit: $('#pr-unit').value, at: Date.now() } };
-    persist(); closeSheet(); render(); toast('Price saved');
+    syncItems(); persist(); closeSheet(); render(); toast('Price saved');
   },
   proff: (e) => { const { [e.dataset.v]: x, ...rest } = st.prices; st.prices = rest; persist(); closeSheet(); render(); },
-  pxadd: () => { const ing = byName($('#px-name').value); if (!ing) { toast('Pick an item from the list'); return; } priceSheet(ing.id); },
+  pxadd: () => { const ing = itemNamed($('#px-name').value); if (!ing) { toast('Type an item'); return; } persist(); priceSheet(ing.id); },
   calc: calcSheet,
   calcgo: () => { const g = (i) => +$(`#c-${i}`).value; Object.assign(st.target, C.suggestTargets({ sex: $('#c-sex').value, kg: g('kg'), cm: g('cm'), age: g('age'), activity: g('act'), goal: g('goal') })); persist(); closeSheet(); render(); toast('Targets updated'); },
   mine: mineSheet,
@@ -979,7 +991,7 @@ document.addEventListener('change', (ev) => {
   const t = ev.target;
   if (t.dataset.t) { const v = num(t.value); if (Number.isFinite(v) && v > 0) { st.target[t.dataset.t] = v; persist(); } else t.value = st.target[t.dataset.t]; }
   if (draft && t.dataset.br === 'unit') { syncDraft(); $('#b-preview').innerHTML = draftPreview(); }
-  if (t.dataset.reg) { const r = byId(t.dataset.reg); if (r) { r.weekly = t.checked; save(KR, recipes); render(); toast(t.checked ? 'On every shop list' : 'Off the shop list'); } }
+  if (t.dataset.reg) { const r = byId(t.dataset.reg); if (r) { r.weekly = t.checked; save(KR, recipes); syncItems(); persist(); render(); toast(t.checked ? 'On every shop list' : 'Off the shop list'); } }
 });
 window.__meals = { st, get recipes() { return recipes; } };
 
@@ -989,6 +1001,7 @@ async function boot() {
   data ||= load(KC, null);
   if (!data) { app.innerHTML = '<div class="empty"><h2>Could not load</h2><p>Check your connection and try again.</p></div>'; return; }
   base = data.ingredients; rebuildCat();
+  syncItems(); // before version 19, prices and meals didn't put their items in the pantry
   st.prices = C.migratePrices(st.prices, cat); persist();
   // Old screen names from before version 14.
   if (!['today', 'cook', 'pantry', 'shop', 'settings', 'prices'].includes(route()[0])) history.replaceState(null, '', '#today');

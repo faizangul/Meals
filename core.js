@@ -1,7 +1,7 @@
 // Meals: all the sums and decisions, with no screen code, so they can be tested.
 
 // Raised with BUILD in index.html and CACHE in sw.js, which checks that all three match before switching over.
-export const VERSION = 18;
+export const VERSION = 19;
 
 // How long a rating keeps a recipe out of the rotation, in days.
 export const REPEAT_DAYS = { 5: 7, 4: 14, 3: 30, 2: 75, 1: Infinity };
@@ -965,4 +965,29 @@ export function byStore(buy, stores) {
     cost: rows.reduce((n, r) => n + (r.cost ?? 0), 0),
     unpriced: rows.filter((r) => r.cost == null).length,
   })).sort((a, b) => (a.store === ANY_STORE) - (b.store === ANY_STORE) || b.rows.length - a.rows.length || a.store.localeCompare(b.store));
+}
+
+// ---------- One list of items: the pantry holds everything you've priced, set a store for, or use in your own
+// and regular meals. Ones you don't have sit there as none (g: 0), so you can edit them, price them and shop for them.
+export function ensureInPantry(pantry, ids, cat) {
+  let next = pantry;
+  for (const id of ids) {
+    if (!id || next[id] || !cat.has(id) || cat.get(id).free) continue;
+    if (next === pantry) next = { ...pantry };
+    next[id] = { g: 0 };
+  }
+  return next;
+}
+// Items that belong in the list: priced, given a store, added to the shop list, or used by your own or regular meals.
+export function itemsInUse(st, recipes) {
+  const ids = new Set([...Object.keys(st.prices || {}), ...Object.keys(st.stores || {}), ...(st.extra || [])]);
+  for (const r of recipes || []) if (r.own || r.weekly) for (const it of r.items || []) if (it.ing && !it.optional) ids.add(it.ing);
+  return [...ids];
+}
+// Finds an item by name, or makes it as your own when the app doesn't know it.
+export function findOrMake(name, rows, now = Date.now()) {
+  const label = String(name || '').trim().replace(/\s+/g, ' ');
+  if (!label) return { ing: null, made: false };
+  const found = rows.find((x) => x.id !== 'water' && x.name.toLowerCase() === label.toLowerCase());
+  return found ? { ing: found, made: false } : { ing: makeIngredient({ name: label, aisle: 'Pantry' }, `own-${now.toString(36)}`), made: true };
 }
