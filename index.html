@@ -766,7 +766,7 @@ function foodPick() {
 }
 
 // ---------- Shop: the next trip and what it costs
-const shopNow = () => C.shopWithPlan(recipes, st.adjust, st.cook, cat, st.prices, st.pantry, st.extra, today());
+const shopNow = () => C.shopWithPlan(recipes, st.adjust, st.cook, cat, st.prices, st.pantry, st.extra, today(), st.batches);
 const aheadName = (key) => (key === today() ? 'Today' : key === C.addDays(today(), 1) ? 'Tomorrow' : C.WEEKDAYS[C.weekdayOf(key)]);
 // The next week: shop days, cook days with what's left after, and which batch you're eating.
 function planCard(plan) {
@@ -776,7 +776,7 @@ function planCard(plan) {
   const left = (after) => after.filter((x) => x.g != null).map((x) => `${x.ingredient.name} ${amountOf(x.ingredient, x.g).replace(/ /g, '\u00a0')}`);
   const row = (d) => `<div class="planday"><div class="when"><b>${esc(aheadName(d.day))}</b>${esc(dayMonth(d.day))}</div><div>
     ${d.shop ? `<div class="planev"><span class="k shop">Shop</span>${d.shop.buy.length} ${plural('item', d.shop.buy.length)}${d.shop.cost ? ` · ${C.aud(d.shop.cost)}` : ''}${d.shop.unpriced ? ` + ${d.shop.unpriced} unpriced` : ''}</div>` : ''}
-    ${d.cooks.map((c) => { const l = left(c.after); return `<div class="planev"><span class="k cook">Cook</span><button class="link" style="min-height:0;padding:0" data-a="recipe" data-v="${esc(c.recipe.id)}">${esc(c.recipe.name)}</button> · ${serveWord(c.serves)}${l.length ? `<div class="small mute">Left after: ${esc(l.join(' · '))}</div>` : ''}</div>`; }).join('')}
+    ${d.cooks.map((c) => { const l = left(c.after); return `<div class="planev"><span class="k cook">Cook</span><button class="link" style="min-height:0;padding:0" data-a="recipe" data-v="${esc(c.recipe.id)}">${esc(c.recipe.name)}</button> · ${c.cooked ? 'cooked ✓' : serveWord(c.serves)}${l.length && !c.cooked ? `<div class="small mute">Left after: ${esc(l.join(' · '))}</div>` : ''}</div>`; }).join('')}
     ${d.eating.filter((e) => e.from !== d.day).map((e) => `<div class="planev"><span class="k eat">Eat</span>${esc(e.recipe.name)}</div>`).join('')}
   </div></div>`;
   return `<h3>This week</h3><div class="card" style="padding:4px 14px">${days.length ? days.map(row).join('') : '<p class="small mute" style="padding:10px 0">No cooking in the next 7 days.</p>'}</div>

@@ -77,3 +77,15 @@ test('with a plan, the shop list is the next trip plus anything added', () => {
   const chicken = l.buy.find((r) => r.ingredient.id === 'chicken_breast');
   assert.deepEqual(chicken.recipes.sort(), ['Bowl', 'Wrap']);
 });
+
+test('a cook already made today is not bought again, and still shows with its eating days', () => {
+  const cook = { Bowl: { days: [1], over: 3 } };
+  const batches = [{ id: 'b1', meal: 'Bowl', day: MON, serves: 4, left: 4 }];
+  const p = C.cookPlan([bowl], {}, cook, cat, {}, { chicken_breast: { g: 0 }, rice_dry: { g: 0 } }, MON, 7, batches);
+  assert.equal(p.shops.length, 0);
+  assert.equal(p.timeline[0].cooks[0].cooked, true);
+  assert.deepEqual(p.timeline.filter((d) => d.eating.length).map((d) => d.day), [MON, '2026-12-08', '2026-12-09']);
+  const l = C.shopWithPlan([bowl], {}, cook, cat, {}, { chicken_breast: { g: 0 }, rice_dry: { g: 0 } }, [], MON, batches);
+  // Nothing today; the next shop is for next Monday's cook.
+  assert.equal(l.day, '2026-12-13');
+});

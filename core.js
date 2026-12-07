@@ -1055,14 +1055,17 @@ function cookNeeds(recipe, adj, cat, prices) {
 // everything fresh enough. Each shortfall can be bought from (cook day − its shelf life) up to the day before
 // the cook (or today). Shop days are picked greedily: the latest day that covers the most of them.
 // Pantry entries with g: null ("some") count as enough. Bought amounts are whole packs; leftovers carry on.
-export function cookPlan(recipes, adjust, cook, cat, prices, pantry, today, horizon = 14) {
+// batches: what you've cooked. A planned cook you've already made that day keeps its place (and its eating days)
+// but takes nothing more, since cooking it already came out of the pantry.
+export function cookPlan(recipes, adjust, cook, cat, prices, pantry, today, horizon = 14, batches = []) {
   const meals = planned(recipes, cook);
   const cooks = [];
   for (let i = 0; i < horizon; i++) {
     const day = addDays(today, i), wd = weekdayOf(day);
     for (const r of meals) if (cook[r.id].days.includes(wd)) {
       const serves = Math.max(0.5, adjust?.[r.id]?.servings || r.servings || 1);
-      cooks.push({ day, recipe: r, serves, over: Math.max(1, Math.round(cook[r.id].over || 4)), need: cookNeeds(r, adjust?.[r.id] || {}, cat, prices) });
+      const cooked = (batches || []).some((b) => b.meal === r.id && b.day === day);
+      cooks.push({ day, recipe: r, serves, cooked, over: Math.max(1, Math.round(cook[r.id].over || 4)), need: cooked ? new Map() : cookNeeds(r, adjust?.[r.id] || {}, cat, prices) });
     }
   }
   const start = (id) => { const e = pantry?.[id]; return !e ? 0 : e.g == null ? Infinity : e.g; };
@@ -1126,7 +1129,7 @@ export function cookPlan(recipes, adjust, cook, cat, prices, pantry, today, hori
     const cooked = cooks.filter((c) => c.day === day).map((c) => {
       const after = [];
       for (const [id, g] of c.need) { const now = Math.max(0, get(id) - g); stock.set(id, now); after.push({ ingredient: cat.get(id), g: now === Infinity ? null : now }); }
-      return { recipe: c.recipe, serves: c.serves, over: c.over, after };
+      return { recipe: c.recipe, serves: c.serves, over: c.over, cooked: c.cooked, after };
     });
     timeline.push({ day, shop, cooks: cooked, eating: cooks.filter((c) => ate(c, day)).map((c) => ({ recipe: c.recipe, from: c.day })) });
   }
@@ -1135,11 +1138,11 @@ export function cookPlan(recipes, adjust, cook, cat, prices, pantry, today, hori
 
 // The Shop list. With no cook days it is exactly nextShop. With cook days, planned meals are bought on the
 // plan's next shop day instead of as one round, and everything else (other regular meals, low, added) joins it.
-export function shopWithPlan(recipes, adjust, cook, cat, prices, pantry, extra, today) {
+export function shopWithPlan(recipes, adjust, cook, cat, prices, pantry, extra, today, batches = []) {
   const mine = new Set(planned(recipes, cook).map((r) => r.id));
   if (!mine.size) return { ...nextShop(recipes, adjust, cat, prices, pantry, extra), plan: null, day: null };
   const l = nextShop(recipes.filter((r) => !mine.has(r.id)), adjust, cat, prices, pantry, extra);
-  const plan = cookPlan(recipes, adjust, cook, cat, prices, pantry, today);
+  const plan = cookPlan(recipes, adjust, cook, cat, prices, pantry, today, 14, batches);
   const first = plan.shops[0];
   const at = new Map(l.buy.map((row) => [row.ingredient.id, row]));
   for (const row of first?.buy || []) {
