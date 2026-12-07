@@ -234,3 +234,18 @@ test('an item can keep longer than its section, which saves a top-up', () => {
   assert.equal(keeps.shops[0].top, false);
   assert.equal(C.editIngredient([tom], [tom], 'own-tom', { keeps: '' })[0].keeps, undefined);
 });
+
+test('week macros: eaten Monday to today, and what the plan gives in a whole week', () => {
+  const log = [
+    { meal: 'a', day: '2026-12-07', serves: 1, per: { kcal: 500, p: 40, c: 50, f: 10 } },
+    { meal: 'a', day: '2026-12-08', serves: 2, per: { kcal: 500, p: 40, c: 50, f: 10 } },
+    { meal: 'a', day: '2026-12-06', serves: 1, per: { kcal: 999, p: 99, c: 99, f: 99 } }, // last week's Sunday
+  ];
+  const w = C.weekEaten(log, '2026-12-09');
+  assert.deepEqual([w.kcal, w.p, w.days, w.logged, w.from], [1500, 120, 3, 2, '2026-12-07']);
+  // Bowl twice a week, 4 serves (its servings), at 500 kcal a serve.
+  const p = C.plannedWeek([bowl, wrap], {}, { Bowl: { days: [0, 4], over: 4 } }, cat);
+  assert.equal(p.serves, 8);
+  assert.equal(p.kcal, 4000);
+  assert.equal(p.p, 320);
+});

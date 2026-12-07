@@ -203,6 +203,7 @@ input[type=date]::-webkit-date-and-time-value{text-align:left}
 .priceform{grid-template-columns:1fr 1fr 96px}
 .headbtns{display:flex;gap:8px;align-items:center}.headbtns .btn{min-height:44px;padding:0 14px}
 .storetag{display:inline-flex;align-items:center;gap:4px;margin-top:5px;min-height:28px;padding:0 10px;border-radius:14px;background:var(--soft);font-size:12.5px;font-weight:600;color:var(--ink)}.storetag.none{color:var(--accent);background:transparent;padding:0;min-height:24px}
+.weekgrid{display:grid;gap:8px 14px;align-items:baseline;font-size:15px}.weekgrid>span{text-align:right}.weekgrid>span.small{line-height:1.25}
 .planday{display:grid;grid-template-columns:78px minmax(0,1fr);gap:10px;padding:10px 0;border-top:1px solid var(--line)}.planday:first-of-type{border-top:0}.planday .when{font-size:13px;color:var(--mute);line-height:1.25}.planday .when b{display:block;color:var(--ink);font-size:15px}
 .planev{font-size:14px;line-height:1.35;min-width:0}.planev+.planev{margin-top:5px}.planev .k{display:inline-block;font-size:12px;font-weight:650;border-radius:6px;padding:1px 6px;margin-right:6px}.k.shop{background:var(--accent);color:#06140d}.k.top{background:var(--hot);color:#1a0d05}.k.cook{background:var(--ink);color:var(--bg)}.k.eat{background:var(--soft);color:var(--mute)}
 .storehead{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin:26px 2px 8px}.storehead b{font-size:17px}.storehead span{font-size:13px;color:var(--mute);font-variant-numeric:tabular-nums;white-space:nowrap}
@@ -221,7 +222,7 @@ details.more summary{cursor:pointer;list-style:none;color:var(--accent);font-wei
 <input type="file" id="file" hidden>
 <script type="module">
 import * as C from './core.js';
-const BUILD = 29;
+const BUILD = 30;
 // Same storage as before, so nothing already on the phone is lost.
 const KS = 'meals.state.v1', KR = 'meals.recipes.v1', KC = 'meals.catalogue.v1';
 const load = (k, d) => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch { return d; } };
@@ -390,6 +391,7 @@ function renderToday() {
   <h3>Eaten ${isToday ? 'today' : `on ${dayName(day).toLowerCase() === 'yesterday' ? 'yesterday' : dayName(day)}`}</h3>
   <div class="list">${eaten.length ? eaten.map((x) => `<button class="line" data-a="entry" data-v="${esc(x.id)}"><div class="grow"><b>${esc(x.name)}</b><div class="small mute num">${x.per ? `${R(x.per.kcal * x.serves)} kcal · ${R(x.per.p * x.serves)}g protein` : '<span class="hot">No macros</span>'}${x.food ? ` · ${esc(amountOf(cat.get(x.food), x.g))}` : x.serves !== 1 ? ` · ${serveWord(x.serves)}` : ''}</div>${withoutText(x)}</div><span class="chev" aria-hidden="true">›</span></button>`).join('') : '<p class="also">Nothing logged yet.</p>'}</div>
   ${soon.length ? `<a class="note" href="#pantry" style="display:block;color:inherit;margin-top:14px"><b class="hot">Use soon:</b> ${esc(C.listWords(soon.map((x) => x.ingredient.name)))}</a>` : ''}
+  ${weekCard(goal)}
   <h3>Last 7 days</h3><div class="card">${weekChart(week, goal?.kcal)}${avg ? `<p class="small num" style="margin-top:10px"><b>Daily average</b> (${logged.length} ${plural('day', logged.length)} logged)<br><span class="mute">${macroLine(avg)}</span></p>` : ''}</div>`;
 }
 // From the cooking plan: what to shop for and cook today. Nothing shows on a day with neither.
@@ -407,6 +409,20 @@ function todayPlan() {
   return `<h3>Today's plan</h3><div class="list">
   ${shop ? `<a class="line" href="#shop" style="color:inherit"><div class="grow"><div class="planev"><span class="k ${l.plan.shops[0]?.top ? 'top' : 'shop'}">${l.plan.shops[0]?.top ? 'Top-up' : 'Shop'}</span><b>${l.buy.length} ${plural('item', l.buy.length)}</b></div><div class="small mute num">${l.total ? C.aud(l.total) : ''}${l.absent.length ? `${l.total ? ' + ' : ''}${l.absent.length} without a price` : ''}</div></div><span class="small" style="color:var(--accent);flex:none">See list</span><span class="chev" aria-hidden="true">›</span></a>` : ''}
   ${d.cooks.map(cookRow).join('')}</div>`;
+}
+// This week, Monday to Sunday: eaten so far, what the cooking plan gives over the whole week, and the target × 7.
+function weekCard(goal) {
+  const w = C.weekEaten(st.log, today()), pl = C.planned(recipes, st.cook).length ? C.plannedWeek(recipes, st.adjust, st.cook, cat) : null;
+  if (!w.logged && !pl) return '';
+  const cols = [['Eaten so far', w], ...(pl ? [['Plan', pl]] : []), ...(goal ? [['Target', Object.fromEntries(['kcal', 'p', 'c', 'f'].map((k) => [k, goal[k] * 7]))]] : [])];
+  const rowsOf = [['kcal', 'Calories', ''], ['p', 'Protein', 'g'], ['c', 'Carbs', 'g'], ['f', 'Fat', 'g']];
+  const cell = (v, u) => `${Math.round(v).toLocaleString('en-AU')}${u}`;
+  const span = w.days === 1 ? 'Mon' : `Mon–${C.WEEKDAYS[C.weekdayOf(today())]}`;
+  return `<h3>This week</h3><div class="card"><div class="weekgrid" style="grid-template-columns:minmax(0,1fr) repeat(${cols.length},auto)">
+  <span></span>${cols.map(([n], i) => `<span class="small mute">${n}${i === 0 ? `<br>${span}` : n === 'Plan' ? '<br>Mon–Sun' : '<br>×7 days'}</span>`).join('')}
+  ${rowsOf.map(([k, n, u]) => `<b>${n}</b>${cols.map(([, v]) => `<span class="num">${cell(v[k], u)}</span>`).join('')}`).join('')}</div>
+  ${pl ? `<p class="small mute num" style="margin-top:10px">Your plan a day: ${R(pl.kcal / 7)} kcal · ${R(pl.p / 7)}g protein${pl.missing.length ? ` · not counting ${esc(C.listWords(pl.missing))} (no macros)` : ''}</p>` : ''}
+  ${w.logged ? `<p class="small mute num" style="margin-top:4px">Eaten a day so far: ${R(w.kcal / w.days)} kcal · ${R(w.p / w.days)}g protein</p>` : ''}</div>`;
 }
 // Regular meals one tap away. Anything missing from the pantry opens the untick sheet first.
 function quickRows(eaten, ready) {

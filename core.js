@@ -1,7 +1,7 @@
 // Meals: all the sums and decisions, with no screen code, so they can be tested.
 
 // Raised with BUILD in index.html and CACHE in sw.js, which checks that all three match before switching over.
-export const VERSION = 29;
+export const VERSION = 30;
 
 // How long a rating keeps a recipe out of the rotation, in days.
 export const REPEAT_DAYS = { 5: 7, 4: 14, 3: 30, 2: 75, 1: Infinity };
@@ -1279,4 +1279,25 @@ export function applySetup(state, data, base) {
     freezeMeat: typeof plan.freezeMeat === 'boolean' ? plan.freezeMeat : state.freezeMeat,
     dropped: (state.dropped || []).filter((id) => !touched.has(id)),
   };
+}
+
+// ---------- The week's macros: what you've eaten Monday to today, and what your cooking plan gives in a whole week.
+export function weekEaten(log, today) {
+  const from = weekStart(today);
+  const days = Array.from({ length: daysBetween(from, today) + 1 }, (_, i) => dayEaten(log, addDays(from, i)));
+  const sum = { kcal: 0, p: 0, c: 0, f: 0 };
+  for (const d of days) for (const k of MACROS) sum[k] += d[k];
+  return { ...sum, from, days: days.length, logged: days.filter((d) => d.count).length };
+}
+// Every planned cook in a week: serves × macros a serve. Meals without macros are named, not counted as zero.
+export function plannedWeek(recipes, adjust, cook, cat) {
+  const sum = { kcal: 0, p: 0, c: 0, f: 0, serves: 0, missing: [] };
+  for (const r of planned(recipes, cook)) {
+    const serves = cook[r.id].days.length * Math.max(0.5, adjust?.[r.id]?.servings || r.servings || 1);
+    if (r.noMacros) { sum.missing.push(r.name); continue; }
+    const { per } = viewRecipe(r, adjust?.[r.id] || {}, cat);
+    for (const k of MACROS) sum[k] += per[k] * serves;
+    sum.serves += serves;
+  }
+  return sum;
 }
