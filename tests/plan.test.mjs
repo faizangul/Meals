@@ -148,3 +148,52 @@ test('the export for Claude: own meals in full, cookbook by name, items without 
   assert.ok(!('g' in rice));
   assert.equal(x.items.find((i) => i.id === 'salt').trackMacros, false);
 });
+
+test('a meal on the plan and one off it that share an item buy whole packs once, by total grams', () => {
+  // Cheese: 100 g for the planned meal + 40 g for the unplanned one = 1 pack of 500 g, not 2.
+  const pasta = meal('Pasta', [['chicken_breast', 500], ['salt', 2]], { servings: 4 });
+  const eggs = meal('Eggs', [['salt', 1]], { servings: 1 });
+  const cook = { Pasta: { days: [0], over: 4 } };
+  const prices = { salt: { price: 2, amount: 1000, unit: 'g' } };
+  const l = C.shopWithPlan([pasta, eggs], {}, cook, cat, prices, {}, [], MON, [], { shopDay: 6 });
+  const salt = l.buy.find((r) => r.ingredient.id === 'salt');
+  assert.equal(salt.packs, 1);
+  assert.equal(salt.cost, 2);
+  assert.deepEqual(salt.recipes.sort(), ['Eggs', 'Pasta']);
+});
+
+test('something added by hand that the plan buys anyway is bought once', () => {
+  const pasta = meal('Pasta', [['chicken_breast', 500]], { servings: 4 });
+  const prices = { chicken_breast: { price: 9, amount: 500, unit: 'g' } };
+  const l = C.shopWithPlan([pasta], {}, { Pasta: { days: [0], over: 4 } }, cat, prices, {}, ['chicken_breast'], MON, [], { shopDay: 6 });
+  const chicken = l.buy.find((r) => r.ingredient.id === 'chicken_breast');
+  assert.equal(chicken.packs, 1);
+  assert.equal(l.total, 9);
+});
+
+test('loading a saved setup replaces its items, prices, stores and plan, and leaves pantry amounts alone', () => {
+  const r = { ...meal('own-m', [['own-e', 100]]), name: 'Eggs' };
+  const data = {
+    format: 'meals-pack', version: 2, recipes: [r],
+    ingredients: [{ id: 'own-e', name: 'Egg', aisle: 'Dairy & eggs', kcal: 143, p: 12, c: 1, f: 10, each: 50 }],
+    prices: { 'own-e': { price: 5, amount: 12, unit: 'pcs' } }, stores: { 'own-e': ' Aldi ' }, brands: { 'own-e': 'Free range' },
+    plan: { cook: { 'own-m': { days: [0], over: 4 } }, servings: { 'own-m': 4 }, shopDay: 6, freezeMeat: true },
+  };
+  const before = {
+    custom: [{ ...C.makeIngredient({ name: 'Egg' }, 'own-e') }, C.makeIngredient({ name: 'Other' }, 'own-o')],
+    prices: { 'own-e': { price: 9, amount: 1, unit: 'pcs' } }, stores: {}, pantry: { 'own-e': { g: 300, useBy: '2026-12-20' } },
+    cook: {}, adjust: {}, shopDay: 3, freezeMeat: false, dropped: ['own-e'],
+  };
+  const x = C.applySetup(before, data, ingredients);
+  assert.equal(x.custom.find((i) => i.id === 'own-e').each, 50);
+  assert.ok(x.custom.some((i) => i.id === 'own-o'));
+  assert.equal(x.prices['own-e'].price, 5);
+  assert.equal(x.stores['own-e'], 'Aldi');
+  assert.deepEqual(x.pantry['own-e'], { g: 300, useBy: '2026-12-20', note: 'Free range' });
+  assert.deepEqual(x.cook['own-m'], { days: [0], over: 4 });
+  assert.equal(x.adjust['own-m'].servings, 4);
+  assert.equal(x.shopDay, 6);
+  assert.equal(x.freezeMeat, true);
+  assert.deepEqual(x.dropped, []);
+  assert.equal(x.recipes.length, 1);
+});

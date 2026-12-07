@@ -1,7 +1,7 @@
 // Meals: all the sums and decisions, with no screen code, so they can be tested.
 
 // Raised with BUILD in index.html and CACHE in sw.js, which checks that all three match before switching over.
-export const VERSION = 27;
+export const VERSION = 28;
 
 // How long a rating keeps a recipe out of the rotation, in days.
 export const REPEAT_DAYS = { 5: 7, 4: 14, 3: 30, 2: 75, 1: Infinity };
@@ -31,6 +31,8 @@ const UNIT_WORD = Object.fromEntries(PRICE_UNITS);
 export function gramsOf(amount, unit, ing) {
   return { g: amount, kg: amount * 1000, ml: amount, l: amount * 1000, pcs: amount * (ing?.each || ing?.pack || 1) }[unit] ?? amount;
 }
+// Priced in pieces, but the app doesn't know what a piece weighs: amounts and pack counts would be guesses.
+export const needsPieceWeight = (ing, prices) => !!ing && !ing.each && prices?.[ing.id]?.unit === 'pcs';
 export const defaultPriceUnit = (ing) => (ing?.each ? 'pcs' : /\d\s*(ml|l)\b/i.test(ing?.packLabel || '') ? 'ml' : 'g');
 export const amountLabel = (amount, unit) => `${fmtQty(amount)} ${unit === 'pcs' && amount === 1 ? 'piece' : UNIT_WORD[unit] || unit}`;
 
@@ -1171,8 +1173,13 @@ export function shopWithPlan(recipes, adjust, cook, cat, prices, pantry, extra, 
   for (const row of first?.buy || []) {
     const was = at.get(row.ingredient.id);
     if (!was) { l.buy.push({ ...row }); continue; }
-    const packs = was.packs + row.packs;
-    Object.assign(was, { packs, g: was.g + row.g, short: was.short + row.short, recipes: [...new Set([...was.recipes, ...row.recipes])], cost: was.cost == null || row.cost == null ? (was.cost ?? row.cost) : was.cost + row.cost });
+    // Both need it: add up the grams, then buy whole packs once (not a pack for each).
+    // Added by hand and also needed by the plan: the plan's amount covers it, no extra pack on top.
+    const byHandOnly = was.added && !was.recipes.length && !was.low;
+    const short = byHandOnly ? row.short : was.short + row.short;
+    const packs = Math.max(1, Math.ceil(short / row.packG - 1e-9));
+    const p = priceOf(row.ingredient, prices);
+    Object.assign(was, { packs, packG: row.packG, g: was.g + row.g, short, recipes: [...new Set([...was.recipes, ...row.recipes])], cost: p ? p.price * packs : null, added: was.added || row.added });
   }
   l.buy.sort((a, b) => a.ingredient.aisle.localeCompare(b.ingredient.aisle) || a.ingredient.name.localeCompare(b.ingredient.name));
   l.total = l.buy.reduce((n, row) => n + (row.cost ?? 0), 0);
@@ -1221,5 +1228,48 @@ export function exportForClaude(st, recipes, cat, today) {
     note: 'Pantry amounts are left out. Cookbook recipes are listed by name only.',
     settings: { dailyTarget: st.target ? { kcal: st.target.kcal, protein: st.target.p, carbs: st.target.c, fat: st.target.f } : null, weeklyShopDay: st.shopDay == null ? null : day(st.shopDay), freezeMeat: !!st.freezeMeat },
     meals, items,
+  };
+}
+
+// ---------- Your saved setup (pack version 2), loaded with your code. Unlike a recipe file it is the source of truth
+// for what it carries: its items, prices, stores, brands, meals, cooking plan and shop settings replace what the phone
+// has for those. Pantry amounts, use-by dates and everything it doesn't mention stay as they are.
+// data = { format: 'meals-pack', version: 2, ingredients: [{ id, name, aisle, kcal, p, c, f, each, noMacros }],
+//   prices: { id: { price, amount, unit } }, stores: { id: name }, brands: { id: text },
+//   recipes: [...], plan: { cook: { id: { days, over } }, servings: { id: n }, shopDay, freezeMeat } }
+export function applySetup(state, data, base) {
+  const recipes = readPack(data);
+  const incoming = (Array.isArray(data.ingredients) ? data.ingredients : []).filter((x) => x?.id && x.name).map((raw) => {
+    const ing = makeIngredient(raw, raw.id);
+    if (!raw.id.startsWith('own-')) {
+      // Your edited copy of a built-in keeps the built-in's matching words and pack.
+      const b = base.find((x) => x.id === raw.id);
+      if (b) Object.assign(ing, { rx: b.rx, tsp: b.tsp, serving: b.serving, staple: b.staple, pack: b.pack, packLabel: b.packLabel });
+    }
+    return ing;
+  });
+  const ids = new Set(incoming.map((x) => x.id));
+  const custom = [...incoming, ...(state.custom || []).filter((x) => !ids.has(x.id))];
+  const cat = indexCatalogue(withOwn(custom, base));
+  const known = (id) => cat.has(id);
+  const prices = { ...state.prices };
+  for (const [id, p] of Object.entries(data.prices || {})) if (known(id) && p?.price >= 0 && p.amount > 0) prices[id] = { price: p.price, amount: p.amount, unit: p.unit || 'g', at: Date.now() };
+  const stores = { ...state.stores };
+  for (const [id, name] of Object.entries(data.stores || {})) { const s = cleanStore(name); if (known(id) && s) stores[id] = s; }
+  const pantry = { ...state.pantry };
+  for (const [id, note] of Object.entries(data.brands || {})) if (known(id) && note) pantry[id] = { g: 0, ...pantry[id], note: String(note) };
+  const plan = data.plan || {};
+  const mealIds = new Set(recipes.map((r) => r.id));
+  const cook = { ...state.cook };
+  for (const id of mealIds) delete cook[id];
+  for (const [id, c] of Object.entries(plan.cook || {})) if (mealIds.has(id) && Array.isArray(c?.days)) cook[id] = { days: c.days.filter((d) => d >= 0 && d <= 6), over: Math.max(1, Math.round(c.over || 4)) };
+  const adjust = { ...state.adjust };
+  for (const [id, n] of Object.entries(plan.servings || {})) if (mealIds.has(id) && n > 0) adjust[id] = { ...adjust[id], servings: n };
+  const touched = new Set([...ids, ...Object.keys(data.prices || {}), ...Object.keys(data.stores || {})]);
+  return {
+    custom, prices, stores, pantry, cook, adjust, recipes,
+    shopDay: plan.shopDay >= 0 && plan.shopDay <= 6 ? plan.shopDay : state.shopDay,
+    freezeMeat: typeof plan.freezeMeat === 'boolean' ? plan.freezeMeat : state.freezeMeat,
+    dropped: (state.dropped || []).filter((id) => !touched.has(id)),
   };
 }
