@@ -224,12 +224,12 @@ details.more summary{cursor:pointer;list-style:none;color:var(--accent);font-wei
 <input type="file" id="file" hidden>
 <script type="module">
 import * as C from './core.js';
-const BUILD = 33;
+const BUILD = 34;
 // Same storage as before, so nothing already on the phone is lost.
 const KS = 'meals.state.v1', KR = 'meals.recipes.v1', KC = 'meals.catalogue.v1';
 const load = (k, d) => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch { return d; } };
 const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { toast('Could not save on this device'); return false; } };
-const blank = () => ({ onboarded: true, mode: 'casual', target: { kcal: 2000, p: 150, c: 200, f: 60, meals: 3 }, diet: [], history: {}, adjust: {}, plan: [], checked: {}, have: [], prices: {}, pantry: {}, custom: [], week: null, code: '', batches: [], log: [], waste: [], extra: [], ticked: [], stores: {}, shopBy: 'store', dropped: [], cook: {}, shopDay: 6, freezeMeat: false, got: {}, frz: {} });
+const blank = () => ({ onboarded: true, mode: 'casual', target: { kcal: 2000, p: 150, c: 200, f: 60, meals: 3 }, diet: [], history: {}, adjust: {}, plan: [], checked: {}, have: [], prices: {}, pantry: {}, custom: [], week: null, code: '', batches: [], log: [], waste: [], extra: [], ticked: [], stores: {}, shopBy: 'store', dropped: [], cook: {}, shopDay: 6, freezeMeat: false, got: {}, frz: {}, run: C.blankRun() });
 const st = Object.assign(blank(), load(KS, {}));
 function migrate() {
   st.pantry ||= {};
@@ -238,6 +238,9 @@ function migrate() {
   for (const k of ['custom', 'batches', 'log', 'waste', 'extra', 'ticked', 'dropped']) if (!Array.isArray(st[k])) st[k] = [];
   st.target ||= blank().target;
   if (!st.stores || typeof st.stores !== 'object' || Array.isArray(st.stores)) st.stores = {};
+  if (!st.run || typeof st.run !== 'object') st.run = C.blankRun();
+  if (!Array.isArray(st.run.log)) st.run.log = [];
+  if (!(st.run.at >= 0)) st.run.at = 0;
 }
 migrate();
 const today = () => C.dayKey();
@@ -274,6 +277,7 @@ const icons = {
   cook: '<path d="M6 3h11a2 2 0 0 1 2 2v16H7a2 2 0 0 1-2-2V5a2 2 0 0 1 1-2zM5 18a2 2 0 0 1 2-2h12"/>',
   pantry: '<path d="M7.5 3h9v3h-9zM6.5 6h11a1.5 1.5 0 0 1 1.5 1.5v12a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 5 19.5v-12A1.5 1.5 0 0 1 6.5 6zM9 12.5h6"/>',
   shop: '<path d="M3 4h2l2.4 11h11L21 7H6M9 20h.01M17 20h.01"/>',
+  train: '<circle cx="14" cy="4.5" r="1.8"/><path d="M6 11l3.5-3 4 .5 2 3.5 3 1M9.5 8L8 14l4 2-1.5 5M8 14l-3.5 5"/>',
   gear: '<path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.6"/><circle cx="8" cy="17" r="2.6"/>',
 };
 
@@ -284,11 +288,11 @@ function closeSheet() { made = null; draft = null; $('#sheet').classList.remove(
 
 let swReg = null, updateDue = false;
 // Never reload over something half typed.
-const busy = () => $('#sheet').classList.contains('on');
+const busy = () => $('#sheet').classList.contains('on') || !!st.run?.live;
 const route = () => (location.hash.slice(1) || 'today').split('/');
 function nav() {
   const [r] = route();
-  const tabs = [['today', 'Today'], ['cook', 'Cook'], ['pantry', 'Pantry'], ['shop', 'Shop']];
+  const tabs = [['today', 'Today'], ['cook', 'Cook'], ['pantry', 'Pantry'], ['shop', 'Shop'], ['train', 'Train']];
   const here = ['settings', 'prices'].includes(r) ? '' : r;
   const soon = cat.size ? C.expiringSoon(st.pantry, cat, today(), 1).length : 0;
   const badge = (k) => (k === 'pantry' && soon ? `<span class="badge">${soon}</span>` : '');
@@ -303,7 +307,7 @@ function render() {
   lastRoute = key;
   nav();
   if (route()[0] !== 'pantry') pedit = false;
-  ({ today: renderToday, cook: renderCook, pantry: renderPantry, shop: renderShop, settings: renderSettings, prices: renderPrices }[route()[0]] || renderToday)();
+  ({ today: renderToday, cook: renderCook, pantry: renderPantry, shop: renderShop, settings: renderSettings, prices: renderPrices, train: renderTrain }[route()[0]] || renderToday)();
   scroller.scrollTop = y;
   if (updateDue && !busy()) location.reload();
 }
@@ -899,6 +903,151 @@ function priceSheet(id) {
   <button class="btn main wide" style="margin-top:16px" data-a="prgo" data-v="${esc(id)}">Save</button>${st.prices[id] ? `<button class="btn wide danger" style="margin-top:8px" data-a="proff" data-v="${esc(id)}">Remove price</button>` : ''}<button class="btn quiet wide" data-a="close">Cancel</button>`);
 }
 
+// ---------- Train: running plan, timer, strength
+const fmtDur = (s) => { const m = s / 60; return s < 60 ? `${s} sec` : `${C.fmtAmount(Math.round(m * 2) / 2, 'each')} min`; };
+const mmss = (s) => { s = Math.max(0, Math.ceil(s)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
+const STEPNAME = { walk: 'Walk', run: 'Run', quick: 'Quicker' };
+const stepName = (x) => x.label || STEPNAME[x.do];
+const FEEL = [['easy', 'Easy', 'Could have kept going'], ['good', 'Good', 'Tired but fine'], ['hard', 'Too hard', 'Had to stop, or gasping. You\'ll do this one again'], ['pain', 'Something hurt', 'Sharp or growing pain. Rest two days, then this run again']];
+const FEELNAME = Object.fromEntries(FEEL.map(([k, n]) => [k, n]));
+const TAGS = [['route', 'New route'], ['parkrun', 'parkrun'], ['friend', 'With a friend']];
+const sessNow = () => C.RUN_PLAN[Math.min(st.run.at, C.RUN_PLAN.length - 1)];
+const monthYear = (key) => new Date(`${key}T12:00`).toLocaleDateString('en-AU', { month: 'long', year: 'numeric' });
+const sameStep = (x, y) => !!x && !!y && x.do === y.do && x.s === y.s;
+// Repeats read better as "8 × run 1 min, walk 1½ min between" than as fifteen rows.
+const stepsText = (sess) => {
+  const s = sess.steps, out = [], one = (x) => `${stepName(x)} ${fmtDur(x.s)}`;
+  for (let i = 0; i < s.length;) {
+    const a = s[i], b = s[i + 1];
+    let k = 1, j = i + 1;
+    if (b && b.do !== a.do) while (sameStep(s[j], b) && sameStep(s[j + 1], a)) { k++; j += 2; }
+    if (k > 1) { out.push(`${k} × ${one(a).toLowerCase()}, ${one(b).toLowerCase()} between`); i = j; } else { out.push(one(a)); i++; }
+  }
+  return ['Warm-up walk 5 min', ...out, 'Cool-down walk 5 min'];
+};
+function renderTrain() {
+  if (route()[1] === 'go' && st.run.live) { renderGo(); return; }
+  const r = st.run;
+  if (!r.start) {
+    const f = C.runForecast({ ...r, start: today(), at: 0 }, today());
+    app.innerHTML = `<div class="head"><h1>Train</h1>${gear}</div>
+    <div class="card"><div class="hero" style="margin:0"><div class="kicker">Run a marathon, step by step</div><h2>Start with walking and running, build up slowly, stay injury-free</h2></div>
+    <p class="small mute" style="margin-top:8px">Three runs a week on any days that suit your shifts, with a day off between them. Two short bodyweight sessions keep your legs strong. Nothing to buy.</p>
+    <p class="small" style="margin-top:10px">From scratch, at three runs a week: <b>5 km</b> around ${monthYear(f[0].day)}, <b>10 km</b> ${monthYear(f[1].day)}, <b>half marathon</b> ${monthYear(f[2].day)}, <b>marathon</b> ${monthYear(f[3].day)}. About a year is the realistic, safe way to a first marathon. Six months from zero is how runners end up with shin splints.</p></div>
+    <h3>Where are you now?</h3>${startPicks()}`;
+    return;
+  }
+  const t = C.runToday(r, today()), sess = sessNow(), stage = C.RUN_STAGES[sess.stage];
+  const weeks = stage.long ? stage.long.length : 10, end = C.stageEnd(sess.stage), first = C.RUN_PLAN.findIndex((x) => x.stage === sess.stage);
+  const stagePct = Math.min(100, ((r.at - first) / (end - first + 1)) * 100), allPct = Math.min(100, (r.at / C.RUN_PLAN.length) * 100);
+  const f = C.runForecast(r, today()), badges = C.runBadges(r), got = badges.filter((b) => b.got);
+  const nextBadge = badges.find((b) => !b.got);
+  const sessCard = `<button class="line" data-a="sess" style="padding:10px 0 4px"><div class="grow"><b>${esc(sess.title)}</b><div class="small mute">${sess.mins} min, with a 5-min walk at each end${sess.kind === 'fun' ? ' · bursts: quicker, not a sprint' : sess.kind === 'long' ? ' · slow and steady; walk breaks are fine' : ''}</div></div><span class="chev">›</span></button>`;
+  const todayCard = {
+    run: `<div class="kicker">Today: run</div>${sessCard}<div class="two"><button class="btn main" data-a="rungo">Start timer</button><button class="btn" data-a="runlog">I did it</button></div><p class="small mute" style="margin-top:10px">Any time of day works, before or after a shift. Busy today? The plan waits for you.</p>`,
+    rest: `<div class="kicker">Today: rest</div><p style="margin-top:4px">${esc(t.why)}</p><p class="small mute" style="margin-top:8px">Next run: ${esc(sess.title)}</p>${t.strNow ? '' : '<p class="small mute" style="margin-top:4px">A walk is always fine.</p>'}<button class="btn quiet wide" style="margin-top:6px;min-height:36px" data-a="runlog">I ran anyway</button>`,
+    hurt: `<div class="kicker hot">Today: rest</div><p style="margin-top:4px">${esc(t.why)}</p><p class="small mute" style="margin-top:8px">Ice, gentle walking and sleep help. If it hurts when you walk, or gets worse, see a GP or physio before running again.</p>`,
+    done: `<div class="kicker">Run done today ✓</div><p style="margin-top:4px">Nice work. Rest tomorrow; next up is ${esc(sess.title.toLowerCase())}.</p>`,
+    finished: `<div class="kicker">Plan finished 🏆</div><h2>You're a marathon runner.</h2><p class="small mute" style="margin-top:6px">Keep running three easy times a week to hold on to it.</p>`,
+  }[t.what];
+  const days = Array.from({ length: 7 }, (_, i) => C.addDays(today(), i - 6));
+  const dot = (d) => { const es = r.log.filter((x) => x.day === d); const run = es.find((x) => x.type === 'run'), str = es.some((x) => x.type === 'str'); return `<div style="text-align:center"><div class="small mute">${C.WEEKDAYS[C.weekdayOf(d)].slice(0, 2)}</div><div style="font-size:20px;line-height:30px">${run ? (run.feel === 'pain' ? '🤕' : '🏃') : str ? '💪' : '<span class="faint" style="color:var(--faint)">·</span>'}</div>${run && str ? '<div class="small">💪</div>' : ''}</div>`; };
+  const recent = r.log.slice(-8).reverse();
+  app.innerHTML = `<div class="head"><h1>Train</h1>${gear}</div>
+  ${t.back && t.what !== 'finished' && !(r.backSeen && C.daysBetween(r.backSeen, today()) < t.back.gap) ? `<div class="note" style="margin:0 0 12px"><b>Welcome back.</b> It's been ${t.back.gap} days. Going back ${t.back.weeks} ${plural('week', t.back.weeks)} gets you running again without getting hurt.<div class="two" style="margin-top:10px"><button class="btn main" data-a="runback" data-v="${t.back.to}">Go back</button><button class="btn" data-a="runkeep">Keep going</button></div></div>` : ''}
+  <div class="card">${r.live ? `<div class="kicker">Run in progress</div><p style="margin-top:4px">${esc(C.RUN_PLAN[r.live.at].title)}</p><a class="btn main wide" style="margin-top:10px" href="#train/go">Back to the timer</a>` : todayCard}</div>
+  ${t.strNow ? `<div class="card" style="margin-top:10px"><div class="row between"><div class="grow"><b>Strength, 15 min</b><div class="small mute">${t.strWeek} of 2 this week · ${t.what === 'run' ? 'after your run, or on a day off' : 'good on a rest day'}</div></div><button class="btn" data-a="str">Start</button></div></div>` : ''}
+  <h3>${esc(stage.name)} · stage ${sess.stage + 1} of 4</h3>
+  <div class="card"><div class="row between small"><b>Week ${Math.min(sess.week, weeks)} of ${weeks}, run ${sess.n} of 3</b><span class="mute">Goal: ${esc(stage.goal)}</span></div><span class="bar" style="height:8px;border-radius:4px;margin-top:8px"><u style="width:${stagePct.toFixed(0)}%;border-radius:4px"></u></span>
+  <div class="row between small mute" style="margin-top:10px"><span>Whole plan</span><span class="num">${Math.round(allPct)}%</span></div><span class="bar"><u style="width:${allPct.toFixed(1)}%"></u></span>
+  <div class="days" style="margin-top:14px">${days.map(dot).join('')}</div><p class="small mute" style="margin-top:6px">${t.runsWeek} of 3 runs and ${t.strWeek} of 2 strength in the last 7 days</p></div>
+  <h3>Finish lines</h3><div class="list">${f.map((x) => `<div class="line"><div class="grow"><b>${esc(x.s === 0 ? '5 km' : x.goal === '42.2 km' ? 'Marathon' : x.goal === '21.1 km' ? 'Half marathon' : x.goal)}</b><div class="small mute">Stage ${x.s + 1} · ${esc(x.name)}</div></div><span class="small ${x.done ? 'status ok' : 'mute'}" style="margin:0">${x.done ? 'Done ✓' : `~${monthYear(x.day)}`}</span></div>`).join('')}</div>
+  <p class="small mute" style="margin:6px 2px 0">At ${C.fmtQty(Math.round(f[0].perWeek * 10) / 10)} runs a week. Dates move with you: there's no falling behind.</p>
+  <h3>Milestones · ${got.length} of ${badges.length}</h3>
+  <div class="card"><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(64px,1fr));gap:10px 6px">${badges.map((b) => `<div style="text-align:center;${b.got ? '' : 'opacity:.28;filter:grayscale(1)'}"><div style="font-size:26px">${b.icon}</div><div style="font-size:11px;line-height:1.2;margin-top:2px">${esc(b.name)}</div></div>`).join('')}</div>${nextBadge ? `<p class="small mute" style="margin-top:12px">Next: <b style="color:var(--ink)">${esc(nextBadge.name)}</b></p>` : ''}</div>
+  <h3>Idea for today</h3><div class="note" style="margin-top:0">${esc(C.runIdea(today()))}</div>
+  <h3>Staying injury-free</h3>
+  <details class="list"><summary>The rules this plan follows <span class="chev">›</span></summary><div class="small" style="padding-bottom:14px;line-height:1.5">
+  <p><b>Easy pace.</b> You should be able to talk in full sentences. Most runs are slow on purpose; that's what builds stamina. Too puffed? Slow down or walk.</p>
+  <p style="margin-top:8px"><b>Warm up and cool down.</b> 5 minutes of brisk walking each end, plus a few leg swings and high knees before you start running.</p>
+  <p style="margin-top:8px"><b>A day off between runs.</b> Muscles adapt in weeks, but tendons and bones take longer. Rest days are when they catch up.</p>
+  <p style="margin-top:8px"><b>Pain rule.</b> Mild all-over soreness is normal. Sharp pain, pain in one spot, or pain that changes how you run means stop and walk home. Tap "Something hurt" and the plan rests you.</p>
+  <p style="margin-top:8px"><b>Too hard? Repeat it.</b> Tap "Too hard" and the same run comes up again. Repeating a week is normal.</p>
+  <p style="margin-top:8px"><b>Soft surfaces help.</b> Grass, park paths and running tracks are kinder than concrete early on.</p>
+  <p style="margin-top:8px"><b>Fat loss without loose skin.</b> Lose slowly: about 0.5–1% of your body weight a week. Keep protein high (your meals already do), keep the strength sessions, and sleep. Crash dieting loses muscle and makes running feel awful.</p>
+  <p style="margin-top:8px"><b>Eat around runs.</b> For runs over an hour, have a carb snack before, and a meal with protein after. Drink water.</p>
+  <p style="margin-top:8px"><b>Shoes.</b> Running shoes usually last 600–800 km. When they feel flat, it's time.</p>
+  <p style="margin-top:8px" class="mute">If you have a heart, joint or other health condition, check with a GP before starting.</p></div></details>
+  ${recent.length ? `<h3>Recent</h3><div class="list">${recent.map((x) => `<button class="line" data-a="runentry" data-v="${esc(x.id)}"><div class="grow"><b>${x.type === 'str' ? 'Strength' : esc(x.title)}</b><div class="small mute">${esc(dayName(x.day))} ${esc(dayMonth(x.day))}${x.type === 'run' ? ` · ${esc(FEELNAME[x.feel] || '')}${x.km ? ` · ${C.fmtQty(x.km)} km` : ''}${x.tags?.length ? ` · ${esc(x.tags.map((k) => TAGS.find((tg) => tg[0] === k)?.[1]).join(', '))}` : ''}` : ''}</div></div><span class="chev">›</span></button>`).join('')}</div>` : ''}
+  <button class="btn quiet wide" style="margin-top:14px" data-a="runlevel">Change where I'm at in the plan</button>`;
+}
+const startPicks = () => C.RUN_STARTS.map((s, i) => `<button class="pick" data-a="runstart" data-v="${i}"><b>${esc(s.name)}</b><span class="small mute">${esc(s.sub)}</span></button>`).join('');
+function sessSheet() {
+  const s = sessNow();
+  sheet(`<h2>${esc(s.title)}</h2><p class="small mute" style="margin-top:4px">${s.mins} min in all</p><ol class="steps">${stepsText(s).map((x, i) => `<li><span class="n">${i + 1}</span><span>${esc(x)}</span></li>`).join('')}</ol>
+  <p class="small mute" style="margin-top:10px">${s.kind === 'intervals' ? 'Run slowly enough to talk. The walks are part of the plan, not a failure.' : s.kind === 'fun' ? 'Bursts: 30 seconds at a pace that feels quick but controlled, then easy jogging to get your breath back.' : s.kind === 'long' ? 'The slowest run of the week. Take water if it\'s hot. Walk breaks are fine.' : s.kind === 'test' ? 'Big day. Start slower than you think you need to.' : 'Easy, chatty pace the whole way.'}</p>
+  <button class="btn wide" style="margin-top:14px" data-a="close">Close</button>`);
+}
+// The timer works from saved times, so locking the phone or switching apps doesn't lose the place.
+let goTick = null, goLastK = -1, wake = null, audio = null;
+const goSteps = () => C.runSteps(C.RUN_PLAN[st.run.live.at]);
+function say(text) {
+  try { if (audio) { const o = audio.createOscillator(), g = audio.createGain(); o.frequency.value = 880; g.gain.value = 0.15; o.connect(g).connect(audio.destination); o.start(); o.stop(audio.currentTime + 0.25); } } catch {}
+  try { speechSynthesis.cancel(); speechSynthesis.speak(new SpeechSynthesisUtterance(text)); } catch {}
+}
+async function keepAwake() { try { if (st.run.live && !st.run.live.paused && document.visibilityState === 'visible' && navigator.wakeLock) wake = await navigator.wakeLock.request('screen'); } catch {} }
+function stopGo() { clearInterval(goTick); goTick = null; goLastK = -1; try { wake?.release(); } catch {} wake = null; }
+function renderGo() {
+  const steps = goSteps(), sess = C.RUN_PLAN[st.run.live.at], total = steps.reduce((t, x) => t + x.s, 0);
+  app.innerHTML = `<div class="head"><a class="back" href="#train">‹ Train</a><span class="small mute">${esc(sess.title)}</span></div>
+  <div class="card" style="text-align:center;padding:28px 16px"><div id="go-name" style="font-size:34px;font-weight:750;letter-spacing:-.02em"></div><div id="go-left" class="big" style="font-size:72px;margin-top:6px"></div><div id="go-next" class="small mute" style="margin-top:6px"></div>
+  <span class="bar" style="height:8px;border-radius:4px;margin-top:20px"><u id="go-bar" style="border-radius:4px"></u></span><div id="go-all" class="small mute num" style="margin-top:8px"></div></div>
+  <div class="two"><button class="btn" id="go-pause" data-a="gopause"></button><button class="btn main" data-a="goend">Finish</button></div>
+  <p class="small mute" style="margin-top:12px">Keep the screen on for the voice cues; the timer keeps its place either way. Turn your volume up, or listen for the beep.</p>
+  <p class="small mute" style="margin-top:6px">${steps.length} steps · ${mmss(total)} in all</p>`;
+  goLastK = -1; tickGo(); clearInterval(goTick); goTick = setInterval(tickGo, 400); keepAwake();
+}
+function tickGo() {
+  const live = st.run.live;
+  if (!live || route()[0] !== 'train' || route()[1] !== 'go' || !$('#go-name')) { clearInterval(goTick); goTick = null; return; }
+  const steps = goSteps(), el = C.liveElapsed(live, Date.now()), at = C.timerAt(steps, el), x = steps[at.k], total = steps.reduce((t, s) => t + s.s, 0);
+  if (at.done) { stopGo(); say('Done. Well done.'); finishGo(); return; }
+  $('#go-name').textContent = stepName(x);
+  $('#go-name').style.color = x.do === 'walk' ? 'var(--mute)' : x.do === 'quick' ? 'var(--hot)' : 'var(--accent)';
+  $('#go-left').textContent = mmss(at.left);
+  $('#go-next').textContent = steps[at.k + 1] ? `Then: ${stepName(steps[at.k + 1])} ${fmtDur(steps[at.k + 1].s)}` : 'Last one';
+  $('#go-bar').style.width = `${Math.min(100, (el / total) * 100).toFixed(1)}%`;
+  $('#go-all').textContent = `${mmss(el)} done · ${mmss(total - el)} to go`;
+  $('#go-pause').textContent = live.paused ? 'Resume' : 'Pause';
+  if (goLastK !== at.k) { if (goLastK !== -1 || el < 2) say(x.do === 'walk' ? `${goLastK === -1 ? '' : 'Walk now. '}${stepName(x)}, ${fmtDur(x.s)}` : `${stepName(x)} now, ${fmtDur(x.s)}`); goLastK = at.k; }
+}
+function finishGo() {
+  const live = st.run.live; if (!live) return;
+  const mins = Math.max(1, Math.round(C.liveElapsed(live, Date.now()) / 60));
+  logSheet(mins);
+}
+let runTags = [];
+function logSheet(mins) {
+  const s = sessNow(); runTags = [];
+  sheet(`<h2>How did it feel?</h2><p class="small mute" style="margin-top:4px">${esc(s.title)}</p>
+  ${FEEL.map(([k, n, sub]) => `<button class="pick" data-a="runfeel" data-v="${k}"><b>${esc(n)}</b><span class="small mute">${esc(sub)}</span></button>`).join('')}
+  <div class="grid2"><label class="field"><span>Minutes, all in</span><input id="rl-mins" inputmode="numeric" value="${mins ?? s.mins}"></label><label class="field"><span>Distance (km), if you know it</span><input id="rl-km" inputmode="decimal" placeholder="Optional"></label></div>
+  <div class="chips" style="margin:12px 0 0;padding:0">${TAGS.map(([k, n]) => `<button class="chip" data-a="runtag" data-v="${k}">${esc(n)}</button>`).join('')}</div>
+  <button class="btn quiet wide" style="margin-top:12px" data-a="${st.run.live ? 'golog-cancel' : 'close'}">${st.run.live ? 'Back to the timer' : 'Cancel'}</button>`);
+}
+function strSheet() {
+  const lv = C.strengthLevel(st.run.at), rounds = C.strengthRounds(lv);
+  sheet(`<h2>Strength, about 15 min</h2><p class="small mute" style="margin-top:4px">Level ${lv + 1} of 3 · ${rounds} rounds, 30–60 sec rest between exercises. Slow and controlled beats fast.</p>
+  <ol class="steps">${C.STRENGTH.map((x, i) => `<li><span class="n">${i + 1}</span><span><b>${esc(x.name)}</b> · ${esc(x.r[lv])}<br><span class="small mute">${esc(x.how)}</span></span></li>`).join('')}</ol>
+  <p class="small mute" style="margin-top:10px">Too easy? Do another round. Something pinches? Skip that one today.</p>
+  <button class="btn main wide" style="margin-top:14px" data-a="strdone">Done</button><button class="btn quiet wide" data-a="close">Not now</button>`);
+}
+function runEntrySheet(id) {
+  const x = st.run.log.find((e) => e.id === id); if (!x) return;
+  sheet(`<h2>${x.type === 'str' ? 'Strength' : esc(x.title)}</h2><p class="small mute" style="margin-top:4px">${esc(dayName(x.day))} ${esc(dayMonth(x.day))}${x.type === 'run' ? ` · ${x.mins} min · ${esc(FEELNAME[x.feel] || '')}${x.km ? ` · ${C.fmtQty(x.km)} km` : ''}` : ''}</p>
+  <button class="btn danger wide" style="margin-top:16px" data-a="rundel" data-v="${esc(id)}">Delete${x.type === 'run' && st.run.log.filter((e) => e.type === 'run').at(-1)?.id === id ? ' (the plan goes back to this run)' : ''}</button><button class="btn quiet wide" data-a="close">Close</button>`);
+}
+
 // ---------- Settings
 function renderSettings() {
   const t = st.target;
@@ -1110,6 +1259,37 @@ const A = {
   backup: () => exportFile(`meals-backup-${today()}.json`, { format: 'meals-backup', version: 1, state: st, recipes }),
   wipe: () => sheet(`<h2>Erase everything?</h2><p class="mute" style="margin-top:6px">Meals, everything you've logged, pantry, prices and targets all go.</p><button class="btn wide" style="margin-top:16px" data-a="backup">Save a backup first</button><button class="btn main danger wide" style="margin-top:8px" data-a="wipego">Erase everything</button><button class="btn quiet wide" data-a="close">Cancel</button>`),
   wipego: () => { recipes = []; save(KR, recipes); for (const k of Object.keys(st)) delete st[k]; Object.assign(st, blank()); rebuildCat(); persist(); closeSheet(); location.hash = '#today'; render(); toast('Erased'); },
+  // Train
+  runstart: (e) => { const s = C.RUN_STARTS[+e.dataset.v]; st.run = { ...st.run, start: st.run.start || today(), at: s.at, live: null }; persist(); closeSheet(); render(); toast(`Starting: ${C.RUN_PLAN[s.at].title}`); },
+  runlevel: () => sheet(`<h2>Where are you at?</h2><p class="small mute" style="margin-top:4px">Your runs so far stay in your log.</p>${startPicks()}<button class="btn quiet wide" style="margin-top:10px" data-a="close">Cancel</button>`),
+  sess: sessSheet,
+  rungo: () => {
+    try { audio ||= new (window.AudioContext || window.webkitAudioContext)(); audio.resume?.(); } catch {}
+    try { speechSynthesis.speak(new SpeechSynthesisUtterance('')); } catch {}
+    st.run = { ...st.run, live: { at: sessNow().i, started: Date.now(), pauses: 0 } }; persist(); location.hash = '#train/go';
+  },
+  gopause: () => { const l = st.run.live; if (!l) return; const now = Date.now(); st.run.live = l.paused ? { ...l, pauses: l.pauses + now - l.paused, paused: undefined } : { ...l, paused: now }; persist(); if (st.run.live.paused) { try { wake?.release(); } catch {} wake = null; } else keepAwake(); tickGo(); },
+  goend: () => sheet(`<h2>Finish now?</h2><p class="small mute" style="margin-top:4px">Log what you did, or stop without logging.</p><button class="btn main wide" style="margin-top:14px" data-a="golog">Log this run</button><button class="btn danger wide" style="margin-top:8px" data-a="godrop">Stop without logging</button><button class="btn quiet wide" data-a="close">Keep going</button>`),
+  golog: () => { stopGo(); finishGo(); },
+  'golog-cancel': () => { closeSheet(); if (route()[1] === 'go') renderGo(); },
+  godrop: () => { stopGo(); st.run = { ...st.run, live: null }; persist(); closeSheet(); location.hash = '#train'; render(); },
+  runlog: () => logSheet(),
+  runtag: (e) => { const k = e.dataset.v; runTags = runTags.includes(k) ? runTags.filter((x) => x !== k) : [...runTags, k]; e.classList.toggle('on', runTags.includes(k)); },
+  runfeel: (e) => {
+    const feel = e.dataset.v, mins = Math.round(num($('#rl-mins').value)) || undefined, km = num($('#rl-km').value);
+    const before = C.runBadges(st.run).filter((b) => b.got).length;
+    stopGo();
+    st.run = C.logRun(st.run, { day: today(), id: newId(), feel, mins, km: km > 0 ? Math.round(km * 100) / 100 : 0, tags: runTags });
+    persist(); closeSheet(); location.hash = '#train'; render();
+    const won = C.runBadges(st.run).filter((b) => b.got);
+    toast(won.length > before ? `New milestone: ${won.at(-1).icon} ${won.at(-1).name}` : feel === 'pain' ? 'Rest up. This run comes up again in two days' : feel === 'hard' ? 'Logged. Same run next time' : 'Logged. Nice work');
+  },
+  runback: (e) => { st.run = { ...st.run, at: +e.dataset.v, backSeen: today() }; persist(); render(); toast(`Back to: ${sessNow().title}`); },
+  runkeep: () => { st.run = { ...st.run, backSeen: today() }; persist(); render(); },
+  str: strSheet,
+  strdone: () => { st.run = { ...st.run, log: [...st.run.log, { type: 'str', id: newId(), day: today() }] }; persist(); closeSheet(); render(); toast('Strength done 💪'); },
+  runentry: (e) => runEntrySheet(e.dataset.v),
+  rundel: (e) => { st.run = C.undoRunLog(st.run, e.dataset.v); persist(); closeSheet(); render(); toast('Deleted'); },
   update: () => checkUpdate(),
 };
 document.addEventListener('click', (ev) => {
@@ -1151,12 +1331,13 @@ async function boot() {
   syncItems(); // before version 19, prices and meals didn't put their items in the pantry
   st.prices = C.migratePrices(st.prices, cat); persist();
   // Old screen names from before version 14.
-  if (!['today', 'cook', 'pantry', 'shop', 'settings', 'prices'].includes(route()[0])) history.replaceState(null, '', '#today');
+  if (!['today', 'cook', 'pantry', 'shop', 'settings', 'prices', 'train'].includes(route()[0])) history.replaceState(null, '', '#today');
   render();
 }
 boot();
 // iOS keeps the app open in the background, so a new day has to be noticed on the way back in.
 let shownDay = today();
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && st.run.live && route()[1] === 'go') { keepAwake(); tickGo(); if (!goTick && $('#go-name')) goTick = setInterval(tickGo, 400); } });
 document.addEventListener('visibilitychange', () => { if (document.visibilityState !== 'visible' || shownDay === today()) return; shownDay = today(); if (!busy()) { viewDay = null; render(); } });
 // Updates: look whenever the app is opened or brought back, and switch over by itself.
 if ('serviceWorker' in navigator && location.protocol === 'https:') {

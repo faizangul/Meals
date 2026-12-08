@@ -1,7 +1,7 @@
 // Meals: all the sums and decisions, with no screen code, so they can be tested.
 
 // Raised with BUILD in index.html and CACHE in sw.js, which checks that all three match before switching over.
-export const VERSION = 33;
+export const VERSION = 34;
 
 // How long a rating keeps a recipe out of the rotation, in days.
 export const REPEAT_DAYS = { 5: 7, 4: 14, 3: 30, 2: 75, 1: Infinity };
@@ -1345,3 +1345,177 @@ export function markOpened(pantry, took, cat, prices, today) {
   }
   return next;
 }
+
+// ---------- Training: walk/run from scratch to a marathon, plus bodyweight strength.
+// The plan is a sequence, not a calendar: work days change every week, so the next session waits until it's done.
+// Three runs a week with a day off between them. Only the long run grows much; every 4th week is lighter.
+const R5 = (n) => Math.round(n / 5) * 5;
+const walk = (min) => ({ do: 'walk', s: min * 60 });
+const jog = (min, label) => ({ do: 'run', s: Math.round(min * 60), ...(label ? { label } : {}) });
+const quick = (sec) => ({ do: 'quick', s: sec });
+const intervals = (n, run, rest, last) => Array.from({ length: n }, (_, i) => [jog(run), ...(i < n - 1 || last ? [walk(rest)] : [])]).flat();
+// Stage 1: run/walk to 30 minutes nonstop. Each row is one week, done three times.
+const WALK_TO_RUN = [
+  ['Run 1 min, walk 1½ min, 8 times', intervals(8, 1, 1.5)],
+  ['Run 1½ min, walk 2 min, 6 times', intervals(6, 1.5, 2)],
+  ['Run 2 min, walk 2 min, 5 times', intervals(5, 2, 2)],
+  ['Run 3 min, walk 2 min, 4 times', intervals(4, 3, 2)],
+  ['Run 5 min, walk 2 min, 3 times', intervals(3, 5, 2)],
+  ['Run 6 min, walk 2 min, 3 times', intervals(3, 6, 2)],
+  ['Run 10 min, walk 2 min, twice', intervals(2, 10, 2)],
+  ['Run 15 min, walk 2 min, then 10 min', [jog(15), walk(2), jog(10)]],
+  ['Run 20 min nonstop', [jog(20)]],
+  ['Run 25 min nonstop', [jog(25)]],
+];
+// Stages 2–4: long run minutes, week by week. Lighter weeks are the dips; the last weeks taper before the big day.
+export const RUN_STAGES = [
+  { key: 'start', name: 'Walk to run', goal: '30 minutes nonstop, about 5 km' },
+  { key: '10k', name: '5K to 10K', goal: '10 km', long: [35, 40, 45, 35, 50, 55, 60, 45, 65, 70] },
+  { key: 'half', name: 'Half marathon', goal: '21.1 km', long: [65, 75, 80, 60, 85, 90, 95, 70, 100, 105, 110, 80, 115, 120, 90, 60] },
+  { key: 'full', name: 'Marathon', goal: '42.2 km', long: [105, 115, 120, 90, 130, 140, 150, 110, 155, 165, 120, 170, 180, 130, 180, 120, 90, 60] },
+];
+const WARM = walk(5), COOL = walk(5);
+function buildRunPlan() {
+  const out = [];
+  const add = (stage, week, n, s) => out.push({ i: out.length, stage, week, n, ...s, mins: Math.round([WARM, ...s.steps, COOL].reduce((t, x) => t + x.s, 0) / 60), cont: Math.max(...s.steps.filter((x) => x.do !== 'walk').map((x) => x.s / 60)) });
+  WALK_TO_RUN.forEach(([title, steps], w) => { for (let n = 1; n <= 3; n++) add(0, w + 1, n, { kind: 'intervals', title, steps }); });
+  // The last session of stage 1 is the 30-minute run.
+  out.pop(); add(0, WALK_TO_RUN.length, 3, { kind: 'test', title: 'Run 30 min nonstop', steps: [jog(30)], big: '30 minutes nonstop' });
+  RUN_STAGES.slice(1).forEach((stage, k) => {
+    const s = k + 1;
+    stage.long.forEach((long, w) => {
+      const final = w === stage.long.length - 1;
+      const easy = Math.max(25, Math.min(50, R5(long * 0.4 + 10)));
+      const taper = w >= stage.long.length - 2 && s > 1;
+      add(s, w + 1, 1, { kind: 'easy', title: `Easy run, ${easy} min`, steps: [jog(easy)] });
+      const fun = taper ? Math.min(easy, 30) : easy;
+      add(s, w + 1, 2, { kind: 'fun', title: `Easy ${fun} min with 6 quick bursts`, steps: [jog(10), ...Array.from({ length: 6 }, () => [quick(30), jog(1.5)]).flat(), ...(fun - 22 > 0 ? [jog(fun - 22)] : [])] });
+      if (final) add(s, w + 1, 3, { kind: 'test', title: s === 1 ? 'Run 10 km' : s === 2 ? 'Half marathon: 21.1 km' : 'Marathon: 42.2 km', steps: [jog(s === 1 ? 70 : s === 2 ? 150 : 300, stage.goal)], big: stage.goal });
+      else add(s, w + 1, 3, { kind: 'long', title: `Long run, ${long} min`, steps: [jog(long)] });
+    });
+  });
+  return out;
+}
+export const RUN_PLAN = buildRunPlan();
+// Where each start level begins: from scratch, can jog 10 min, 20 min, 30 min.
+export const RUN_STARTS = [
+  { at: 0, name: 'From scratch', sub: 'Walking is fine. Running feels hard.' },
+  { at: 12, name: 'I can jog about 5 minutes', sub: 'Starts at 5-minute runs with walks between.' },
+  { at: 24, name: 'I can jog about 20 minutes', sub: 'Starts at 20 minutes nonstop.' },
+  { at: 30, name: 'I can jog 30 minutes', sub: 'Starts the 5K to 10K stage.' },
+];
+export const blankRun = () => ({ start: null, at: 0, log: [], live: null });
+const runs = (log) => (log || []).filter((x) => x.type === 'run');
+export const stageEnd = (s) => RUN_PLAN.filter((x) => x.stage === s).at(-1).i;
+// One run session's steps, with warm-up and cool-down walks.
+export const runSteps = (sess) => [{ ...WARM, label: 'Warm-up walk' }, ...sess.steps, { ...COOL, label: 'Cool-down walk' }];
+// Where a live timer is, from saved times only, so it's right after the phone was locked.
+export function timerAt(steps, elapsed) {
+  let t = 0;
+  for (let k = 0; k < steps.length; k++) {
+    if (elapsed < t + steps[k].s) return { k, left: t + steps[k].s - elapsed, done: false };
+    t += steps[k].s;
+  }
+  return { k: steps.length - 1, left: 0, done: true };
+}
+export const liveElapsed = (live, now) => (!live ? 0 : ((live.paused ?? now) - live.started - (live.pauses || 0)) / 1000);
+
+// What today is for. Runs need a day between them, at most 3 in any 7 days, and two clear days after pain.
+export function runToday(run, today) {
+  const log = runs(run.log);
+  const lastDay = log.length ? log.reduce((m, x) => (x.day > m ? x.day : m), log[0].day) : null;
+  const since = lastDay ? daysBetween(lastDay, today) : null;
+  const week = log.filter((x) => { const d = daysBetween(x.day, today); return d >= 1 && d <= 6; }).length;
+  const hurt = log.filter((x) => x.feel === 'pain').map((x) => x.day).sort().at(-1);
+  const strength = (run.log || []).filter((x) => x.type === 'str');
+  const strDays = strength.map((x) => x.day);
+  const strWeek = strength.filter((x) => { const d = daysBetween(x.day, today); return d >= 0 && d <= 6; }).length;
+  const ranToday = since === 0;
+  let what = 'run', why = '';
+  if (run.at >= RUN_PLAN.length) { what = 'finished'; }
+  else if (ranToday) { what = 'done'; }
+  else if (hurt && daysBetween(hurt, today) <= 2) { what = 'hurt'; why = 'Something hurt on your last run. Rest for two days, then try that run again.'; }
+  else if (since === 1) { what = 'rest'; why = 'You ran yesterday. A day off between runs is when your legs get stronger.'; }
+  else if (week >= 3) { what = 'rest'; why = 'Three runs done in the last week. Rest or do strength today.'; }
+  const strNow = !strDays.includes(today) && strWeek < 2 && what !== 'hurt';
+  const runsWeek = log.filter((x) => { const d = daysBetween(x.day, today); return d >= 0 && d <= 6; }).length;
+  return { what, why, since, runsWeek, strWeek, strNow, back: stepBack(run, since) };
+}
+// After a long break, the plan suggests going back a little rather than picking up where it stopped.
+export function stepBack(run, since) {
+  if (since == null || since < 14 || run.at === 0) return null;
+  const weeks = since >= 56 ? 4 : since >= 28 ? 2 : 1;
+  const to = Math.max(0, run.at - weeks * 3);
+  return to < run.at ? { weeks, to, gap: since } : null;
+}
+// Logging a run moves the plan on, unless it was hard or something hurt: then the same run comes up again.
+export function logRun(run, { day, id, feel, mins, km, tags }) {
+  const sess = RUN_PLAN[Math.min(run.at, RUN_PLAN.length - 1)];
+  const entry = { type: 'run', id, day, at: sess.i, title: sess.title, feel, mins: mins ?? sess.mins, ...(km > 0 ? { km } : {}), ...(tags?.length ? { tags } : {}) };
+  const moveOn = feel === 'easy' || feel === 'good';
+  return { ...run, at: moveOn ? Math.min(RUN_PLAN.length, run.at + 1) : run.at, log: [...(run.log || []), entry], live: null };
+}
+export function undoRunLog(run, id) {
+  const e = (run.log || []).find((x) => x.id === id);
+  if (!e) return run;
+  const log = run.log.filter((x) => x.id !== id);
+  // Undoing the newest run that moved the plan on puts the plan back on that session.
+  const newest = runs(run.log).at(-1)?.id === id;
+  return { ...run, log, at: newest && e.type === 'run' ? e.at : run.at };
+}
+// Bodyweight strength, no gear. Three levels; it gets harder as the running does.
+export const STRENGTH = [
+  { name: 'Squats', how: 'Feet shoulder-width, sit back like onto a chair, knees over toes, stand tall.', r: ['10', '15', '20'] },
+  { name: 'Glute bridges', how: 'Lie on your back, knees bent, push through your heels and lift your hips. Pause at the top.', r: ['12', '15', '10 each leg, one-legged'] },
+  { name: 'Reverse lunges', how: 'Step back, lower the back knee towards the floor, push back up through the front heel.', r: ['6 each leg', '8 each leg', '12 each leg'] },
+  { name: 'Calf raises', how: 'On a step edge if you have one. Up slowly on your toes, down slowly. Protects shins and Achilles.', r: ['15', '20', '15 each leg, one-legged'] },
+  { name: 'Push-ups', how: 'Hands on a bench, bed or wall to start. Body in one straight line.', r: ['8, hands on a bench', '10, hands on a bench', '10 on the floor'] },
+  { name: 'Plank', how: 'On your forearms, body straight, squeeze your belly and bum.', r: ['20 sec', '30 sec', '45 sec'] },
+  { name: 'Side plank', how: 'On one forearm, hips up in a straight line. Knees down makes it easier.', r: ['15 sec each side', '25 sec each side', '35 sec each side'] },
+  { name: 'Single-leg balance', how: 'Stand on one foot. Harder: eyes closed. Builds steady ankles for running.', r: ['30 sec each leg', '45 sec each leg', '45 sec each leg, eyes closed'] },
+];
+export const strengthLevel = (at) => (RUN_PLAN[Math.min(at, RUN_PLAN.length - 1)].stage === 0 ? 0 : RUN_PLAN[Math.min(at, RUN_PLAN.length - 1)].stage === 1 ? 1 : 2);
+export const strengthRounds = (level) => [2, 2, 3][level];
+
+// When each finish line is likely, at the pace the person is really keeping (2–3 runs a week).
+export function runForecast(run, today) {
+  const done = runs(run.log).filter((x) => { const d = daysBetween(x.day, today); return d >= 0 && d < 28; }).length;
+  const started = run.start ? daysBetween(run.start, today) : 0;
+  const perWeek = started < 21 ? 3 : Math.max(2, Math.min(3, done / Math.min(4, started / 7)));
+  return RUN_STAGES.map((st, s) => {
+    const end = stageEnd(s), left = end - run.at + 1;
+    return { ...st, s, left: Math.max(0, left), done: run.at > end, day: left > 0 ? addDays(today, Math.ceil((left / perWeek) * 7)) : null };
+  }).map((x) => ({ ...x, perWeek }));
+}
+// Milestones: longest nonstop run, finish lines, how many runs, and the fun ones from tags.
+export function runBadges(run) {
+  const log = runs(run.log), good = log.filter((x) => x.feel !== 'pain');
+  const cont = good.reduce((m, x) => Math.max(m, RUN_PLAN[x.at]?.cont || 0), 0);
+  const passed = (s) => good.some((x) => x.at === stageEnd(s));
+  const tag = (t) => log.filter((x) => x.tags?.includes(t)).length;
+  const strength = (run.log || []).filter((x) => x.type === 'str').length;
+  const km = log.reduce((n, x) => n + (x.km || 0), 0);
+  const list = [
+    ['First run', '👟', log.length >= 1], ['5 min nonstop', '⏱️', cont >= 5], ['10 min nonstop', '🔥', cont >= 10], ['20 min nonstop', '💪', cont >= 20],
+    ['30 min nonstop', '🎉', passed(0)], ['1 hour running', '⌛', cont >= 60], ['10 km', '🏅', passed(1)], ['90 minutes', '🌄', cont >= 90],
+    ['Half marathon', '🥈', passed(2)], ['2 hours', '🧭', cont >= 120], ['3 hours', '🦾', cont >= 180], ['Marathon', '🏆', passed(3)],
+    ['10 runs', '🔟', log.length >= 10], ['25 runs', '⭐', log.length >= 25], ['50 runs', '🌟', log.length >= 50], ['100 runs', '💯', log.length >= 100],
+    ['10 strength sessions', '🏋️', strength >= 10], ['New route ×5', '🗺️', tag('route') >= 5], ['First parkrun', '🌳', tag('parkrun') >= 1], ['Ran with a friend', '🤝', tag('friend') >= 1],
+    ['100 km logged', '🛣️', km >= 100],
+  ];
+  return list.map(([name, icon, got]) => ({ name, icon, got }));
+}
+// Something different for each day, so it doesn't get stale.
+export const RUN_IDEAS = [
+  'Try a route you have never run. Getting a bit lost is half the fun.',
+  'parkrun is a free, timed 5 km every Saturday morning, in parks all over Australia. Walking is allowed. Register once online and print your barcode.',
+  'Make a playlist where the chorus is your cue to speed up a little.',
+  'Run to somewhere you like: a beach, a lookout, a café you walk home from.',
+  'Lamppost game: on your bursts, run quicker to the next lamppost, then easy for two.',
+  'Run the same loop once a month and see how much easier it feels.',
+  'Ask a friend to walk-run with you. Talking the whole way is the right pace.',
+  'Head out at sunrise or sunset once this week. Cooler, quieter, prettier.',
+  'Pick a podcast episode the length of your run and only listen to it while running.',
+  'Explore a park trail or grass oval. Softer ground is kinder to your legs.',
+];
+export const runIdea = (today) => RUN_IDEAS[Math.abs(daysBetween('2026-01-01', today)) % RUN_IDEAS.length];
