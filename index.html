@@ -213,6 +213,19 @@ input[type=date]::-webkit-date-and-time-value{text-align:left}
 .brow .nm{grid-column:1/-1}.brow button{width:44px;height:44px;border-radius:10px;background:var(--soft);font-size:20px;color:var(--mute)}
 .brow .uk{grid-column:1/-1;font-size:12.5px;color:var(--hot);margin-top:-2px}
 details.more summary{cursor:pointer;list-style:none;color:var(--accent);font-weight:590;padding:10px 0}details.more summary::-webkit-details-marker{display:none}
+.gocard{text-align:center;padding:22px 16px 16px;--c:var(--accent);background:color-mix(in srgb,var(--c) 13%,var(--card));transition:background 400ms ease}
+.goring{position:relative;width:min(250px,72vw);aspect-ratio:1;margin:0 auto}.goring svg{width:100%;height:100%;transform:rotate(-90deg)}
+.goring circle{fill:none;stroke-width:11}.goring .track{stroke:var(--soft)}.goring .fill{stroke:var(--c);stroke-linecap:round;stroke-dasharray:100;transition:stroke-dashoffset 250ms linear,stroke 400ms ease}
+.goin{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.goicon{font-size:40px;line-height:1;display:inline-block}
+.gocard[data-do=run] .goicon{animation:gobob .42s ease-in-out infinite alternate}.gocard[data-do=quick] .goicon{animation:gobob .28s ease-in-out infinite alternate}.gocard[data-do=walk] .goicon{animation:gobob .8s ease-in-out infinite alternate}
+.gocard.paused .goicon{animation:none}.gocard.paused .fill{stroke:var(--faint)}
+@keyframes gobob{from{transform:translateY(0)}to{transform:translateY(-6px)}}
+.goname{font-size:28px;font-weight:750;letter-spacing:-.02em;color:var(--c);margin-top:4px}.gocard.paused .goname{color:var(--mute)}
+.goleft{font-size:56px;font-weight:750;letter-spacing:-.03em;line-height:1.05}
+.gostrip{display:flex;gap:2px;height:14px;margin-top:16px;border-radius:7px;overflow:hidden}.gostrip i{display:block;min-width:2px;background:var(--c);opacity:.28}.gostrip i.past{opacity:.75}.gostrip i.now{opacity:1;box-shadow:inset 0 0 0 2px var(--ink)}
+.gobtns{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-top:14px}.gobtns .btn{padding:0 6px}
+@media (prefers-reduced-motion:reduce){.goicon{animation:none!important}}
 </style>
 </head>
 <body>
@@ -224,7 +237,7 @@ details.more summary{cursor:pointer;list-style:none;color:var(--accent);font-wei
 <input type="file" id="file" hidden>
 <script type="module">
 import * as C from './core.js';
-const BUILD = 34;
+const BUILD = 35;
 // Same storage as before, so nothing already on the phone is lost.
 const KS = 'meals.state.v1', KR = 'meals.recipes.v1', KC = 'meals.catalogue.v1';
 const load = (k, d) => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch { return d; } };
@@ -997,28 +1010,41 @@ function say(text) {
 }
 async function keepAwake() { try { if (st.run.live && !st.run.live.paused && document.visibilityState === 'visible' && navigator.wakeLock) wake = await navigator.wakeLock.request('screen'); } catch {} }
 function stopGo() { clearInterval(goTick); goTick = null; goLastK = -1; try { wake?.release(); } catch {} wake = null; }
+const GOCOL = { run: 'var(--accent)', walk: 'var(--s1)', quick: 'var(--hot)' };
+const GOICON = { run: '🏃', walk: '🚶', quick: '⚡' };
 function renderGo() {
   const steps = goSteps(), sess = C.RUN_PLAN[st.run.live.at], total = steps.reduce((t, x) => t + x.s, 0);
-  app.innerHTML = `<div class="head"><a class="back" href="#train">‹ Train</a><span class="small mute">${esc(sess.title)}</span></div>
-  <div class="card" style="text-align:center;padding:28px 16px"><div id="go-name" style="font-size:34px;font-weight:750;letter-spacing:-.02em"></div><div id="go-left" class="big" style="font-size:72px;margin-top:6px"></div><div id="go-next" class="small mute" style="margin-top:6px"></div>
-  <span class="bar" style="height:8px;border-radius:4px;margin-top:20px"><u id="go-bar" style="border-radius:4px"></u></span><div id="go-all" class="small mute num" style="margin-top:8px"></div></div>
-  <div class="two"><button class="btn" id="go-pause" data-a="gopause"></button><button class="btn main" data-a="goend">Finish</button></div>
-  <p class="small mute" style="margin-top:12px">Keep the screen on for the voice cues; the timer keeps its place either way. Turn your volume up, or listen for the beep.</p>
-  <p class="small mute" style="margin-top:6px">${steps.length} steps · ${mmss(total)} in all</p>`;
-  goLastK = -1; tickGo(); clearInterval(goTick); goTick = setInterval(tickGo, 400); keepAwake();
+  app.innerHTML = `<div class="head"><a class="back" href="#train">‹ Train</a><span class="small mute" style="text-align:right">${esc(sess.title)}</span></div>
+  <div class="card gocard" id="go-card"><div class="goring"><svg viewBox="0 0 200 200" aria-hidden="true"><circle cx="100" cy="100" r="90" class="track"/><circle cx="100" cy="100" r="90" class="fill" id="go-arc" pathLength="100"/></svg>
+  <div class="goin"><div id="go-icon" class="goicon"></div><div id="go-name" class="goname"></div><div id="go-left" class="goleft num"></div><div id="go-count" class="small mute"></div></div></div>
+  <div id="go-next" class="small mute" style="margin-top:12px"></div>
+  <div class="gostrip" aria-hidden="true">${steps.map((x, k) => `<i data-k="${k}" style="flex-grow:${x.s};--c:${GOCOL[x.do]}"></i>`).join('')}</div>
+  <div class="legend" style="justify-content:center;margin-top:8px"><span><span class="key" style="--c:var(--accent)"></span>Run</span><span><span class="key" style="--c:var(--s1)"></span>Walk</span>${steps.some((x) => x.do === 'quick') ? '<span><span class="key" style="--c:var(--hot)"></span>Quicker</span>' : ''}</div>
+  <div id="go-all" class="small mute num" style="margin-top:8px"></div></div>
+  <div class="gobtns"><button class="btn" id="go-pause" data-a="gopause"></button><button class="btn" data-a="goreset">↺ Reset</button><button class="btn main" data-a="goend">Finish</button></div>
+  <p class="small mute" style="margin-top:12px">Keep the screen on for the voice cues; the timer keeps its place either way. Turn your volume up, or listen for the beep.</p>`;
+  goLastK = -1; tickGo(); clearInterval(goTick); goTick = setInterval(tickGo, 250); keepAwake();
 }
 function tickGo() {
   const live = st.run.live;
   if (!live || route()[0] !== 'train' || route()[1] !== 'go' || !$('#go-name')) { clearInterval(goTick); goTick = null; return; }
   const steps = goSteps(), el = C.liveElapsed(live, Date.now()), at = C.timerAt(steps, el), x = steps[at.k], total = steps.reduce((t, s) => t + s.s, 0);
   if (at.done) { stopGo(); say('Done. Well done.'); finishGo(); return; }
-  $('#go-name').textContent = stepName(x);
-  $('#go-name').style.color = x.do === 'walk' ? 'var(--mute)' : x.do === 'quick' ? 'var(--hot)' : 'var(--accent)';
+  const card = $('#go-card');
+  card.style.setProperty('--c', GOCOL[x.do]);
+  card.classList.toggle('paused', !!live.paused);
+  card.dataset.do = x.do;
+  $('#go-icon').textContent = live.paused ? '⏸' : GOICON[x.do];
+  $('#go-name').textContent = live.paused ? 'Paused' : stepName(x);
   $('#go-left').textContent = mmss(at.left);
+  $('#go-arc').style.strokeDashoffset = (100 - ((x.s - at.left) / x.s) * 100).toFixed(2);
+  const moving = steps.map((s, k) => [s, k]).filter(([s, k]) => s.do !== 'walk' && k > 0 && k < steps.length - 1);
+  const nth = moving.findIndex(([, k]) => k === at.k);
+  $('#go-count').textContent = nth >= 0 && moving.length > 1 ? `${nth + 1} of ${moving.length}` : at.k === 0 ? 'Warm-up' : at.k === steps.length - 1 ? 'Nearly there' : '';
   $('#go-next').textContent = steps[at.k + 1] ? `Then: ${stepName(steps[at.k + 1])} ${fmtDur(steps[at.k + 1].s)}` : 'Last one';
-  $('#go-bar').style.width = `${Math.min(100, (el / total) * 100).toFixed(1)}%`;
+  document.querySelectorAll('.gostrip i').forEach((e) => { const k = +e.dataset.k; e.className = k < at.k ? 'past' : k === at.k ? 'now' : ''; });
   $('#go-all').textContent = `${mmss(el)} done · ${mmss(total - el)} to go`;
-  $('#go-pause').textContent = live.paused ? 'Resume' : 'Pause';
+  $('#go-pause').textContent = live.paused ? '▶ Resume' : '⏸ Pause';
   if (goLastK !== at.k) { if (goLastK !== -1 || el < 2) say(x.do === 'walk' ? `${goLastK === -1 ? '' : 'Walk now. '}${stepName(x)}, ${fmtDur(x.s)}` : `${stepName(x)} now, ${fmtDur(x.s)}`); goLastK = at.k; }
 }
 function finishGo() {
@@ -1269,6 +1295,11 @@ const A = {
     st.run = { ...st.run, live: { at: sessNow().i, started: Date.now(), pauses: 0 } }; persist(); location.hash = '#train/go';
   },
   gopause: () => { const l = st.run.live; if (!l) return; const now = Date.now(); st.run.live = l.paused ? { ...l, pauses: l.pauses + now - l.paused, paused: undefined } : { ...l, paused: now }; persist(); if (st.run.live.paused) { try { wake?.release(); } catch {} wake = null; } else keepAwake(); tickGo(); },
+  goreset: (e) => {
+    // Two taps, so a stray touch mid-run doesn't wipe the time.
+    if (e.dataset.sure !== '1') { e.dataset.sure = '1'; e.textContent = 'Tap again'; setTimeout(() => { if (e.isConnected) { e.dataset.sure = ''; e.textContent = '↺ Reset'; } }, 3000); return; }
+    st.run = { ...st.run, live: { ...st.run.live, started: Date.now(), pauses: 0, paused: undefined } }; persist(); goLastK = -1; e.dataset.sure = ''; e.textContent = '↺ Reset'; keepAwake(); tickGo(); toast('Timer back to the start');
+  },
   goend: () => sheet(`<h2>Finish now?</h2><p class="small mute" style="margin-top:4px">Log what you did, or stop without logging.</p><button class="btn main wide" style="margin-top:14px" data-a="golog">Log this run</button><button class="btn danger wide" style="margin-top:8px" data-a="godrop">Stop without logging</button><button class="btn quiet wide" data-a="close">Keep going</button>`),
   golog: () => { stopGo(); finishGo(); },
   'golog-cancel': () => { closeSheet(); if (route()[1] === 'go') renderGo(); },
