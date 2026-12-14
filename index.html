@@ -237,7 +237,7 @@ details.more summary{cursor:pointer;list-style:none;color:var(--accent);font-wei
 <input type="file" id="file" hidden>
 <script type="module">
 import * as C from './core.js';
-const BUILD = 38;
+const BUILD = 39;
 // Same storage as before, so nothing already on the phone is lost.
 const KS = 'meals.state.v1', KR = 'meals.recipes.v1', KC = 'meals.catalogue.v1';
 const load = (k, d) => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch { return d; } };
@@ -497,7 +497,7 @@ function cookList() {
   const lack = (x) => (x.left || x.k.ok ? 0 : x.k.missing.length + x.k.short.length);
   xs.sort((a, b) => lack(a) - lack(b) || a.r.name.localeCompare(b.r.name));
   const chips = `<div class="chips" style="margin:12px -16px 0">${[['can', `Can cook ${counts.can}`], ['close', `Missing 1–2 ${counts.close}`], ['regular', `Regular ${counts.regular}`], ['all', `All ${recipes.length}`]].map(([k, n]) => `<button class="chip ${!q && cookFilter === k ? 'on' : ''}" data-a="cookf" data-v="${k}">${n}</button>`).join('')}</div>`;
-  const list = xs.length ? `<div class="list" style="margin-top:12px">${xs.map((x) => { const per = perOf(x.r); return `<button class="line" data-a="recipe" data-v="${esc(x.r.id)}"><div class="grow"><b>${esc(x.r.name)}</b>${x.r.weekly ? ' <span class="small mute">· regular</span>' : ''}${statusLine(x)}<div class="small mute num">${per ? `${R(per.kcal)} kcal · ${R(per.p)}g protein a serve` : '<span class="hot">No macros yet</span>'}</div></div><span class="chev" aria-hidden="true">›</span></button>`; }).join('')}</div>`
+  const list = xs.length ? `<div class="list" style="margin-top:12px">${xs.map((x) => { const per = perOf(x.r), sc = C.serveCosts(C.viewRecipe(x.r, adj(x.r.id), cat, st.prices)); return `<button class="line" data-a="recipe" data-v="${esc(x.r.id)}"><div class="grow"><b>${esc(x.r.name)}</b>${x.r.weekly ? ' <span class="small mute">· regular</span>' : ''}${statusLine(x)}<div class="small mute num">${per ? `${R(per.kcal)} kcal · ${R(per.p)}g protein a serve` : '<span class="hot">No macros yet</span>'}</div></div>${sc.rows.length ? `<span class="num" style="flex:none;text-align:right"><b>${C.aud(sc.total)}${sc.unpriced.length ? '+' : ''}</b><span class="small mute" style="display:block">a serve</span></span>` : ''}<span class="chev" aria-hidden="true">›</span></button>`; }).join('')}</div>`
     : `<p class="empty" style="padding:28px 8px">${q ? 'No meal by that name.' : cookFilter === 'can' ? 'Nothing you can make in full right now. Try “Missing 1–2”.' : 'Nothing here.'}</p>`;
   return chips + list;
 }
