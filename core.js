@@ -1,7 +1,7 @@
 // Meals: all the sums and decisions, with no screen code, so they can be tested.
 
 // Raised with BUILD in index.html and CACHE in sw.js, which checks that all three match before switching over.
-export const VERSION = 35;
+export const VERSION = 36;
 
 // How long a rating keeps a recipe out of the rotation, in days.
 export const REPEAT_DAYS = { 5: 7, 4: 14, 3: 30, 2: 75, 1: Infinity };
@@ -1258,7 +1258,9 @@ export function applySetup(state, data, base) {
     return ing;
   });
   const ids = new Set(incoming.map((x) => x.id));
-  const custom = [...incoming, ...(state.custom || []).filter((x) => !ids.has(x.id))];
+  // Items the setup says to remove: gone from the phone the same way Delete item removes them.
+  const gone = new Set((Array.isArray(data.drop) ? data.drop : []).filter((id) => typeof id === 'string' && !ids.has(id)));
+  const custom = [...incoming, ...(state.custom || []).filter((x) => !ids.has(x.id) && !gone.has(x.id))];
   const cat = indexCatalogue(withOwn(custom, base));
   const known = (id) => cat.has(id);
   const prices = { ...state.prices };
@@ -1276,11 +1278,13 @@ export function applySetup(state, data, base) {
   const adjust = { ...state.adjust };
   for (const [id, n] of Object.entries(plan.servings || {})) if (mealIds.has(id) && n > 0) adjust[id] = { ...adjust[id], servings: n };
   const touched = new Set([...ids, ...Object.keys(data.prices || {}), ...Object.keys(data.stores || {})]);
+  for (const o of [prices, stores, pantry]) for (const id of gone) delete o[id];
   return {
     custom, prices, stores, pantry, cook, adjust, recipes,
+    ...(gone.size ? { extra: (state.extra || []).filter((id) => !gone.has(id)), ticked: (state.ticked || []).filter((id) => !gone.has(id)) } : {}),
     shopDay: plan.shopDay >= 0 && plan.shopDay <= 6 ? plan.shopDay : state.shopDay,
     freezeMeat: typeof plan.freezeMeat === 'boolean' ? plan.freezeMeat : state.freezeMeat,
-    dropped: (state.dropped || []).filter((id) => !touched.has(id)),
+    dropped: [...new Set([...(state.dropped || []).filter((id) => !touched.has(id)), ...gone])],
   };
 }
 

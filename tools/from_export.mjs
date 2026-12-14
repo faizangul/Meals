@@ -45,6 +45,7 @@ for (const m of x.meals.filter((m) => m.mine)) {
 const pack = {
   format: 'meals-pack', version: 2, name: 'My meals', from: x.exported,
   ingredients, prices, stores, brands, descriptions, recipes,
+  ...(x.drop?.length ? { drop: x.drop } : {}),
   plan: { cook, servings, shopDay: x.settings.weeklyShopDay ? DAYS.indexOf(x.settings.weeklyShopDay) : 6, freezeMeat: !!x.settings.freezeMeat },
 };
 writeFileSync(at('private/my-weekly-meals.json'), JSON.stringify(pack, null, 2));

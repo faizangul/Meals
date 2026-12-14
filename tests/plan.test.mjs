@@ -198,6 +198,24 @@ test('loading a saved setup replaces its items, prices, stores and plan, and lea
   assert.equal(x.recipes.length, 1);
 });
 
+test('a saved setup can remove items from the phone, and they stay removed', () => {
+  const data = { format: 'meals-pack', version: 2, recipes: [{ ...meal('own-m', [['own-oats', 50]]), name: 'Oats' }], ingredients: [], drop: ['own-milk'] };
+  const before = {
+    custom: [C.makeIngredient({ name: 'Milk' }, 'own-milk'), C.makeIngredient({ name: 'Oats' }, 'own-oats')],
+    prices: { 'own-milk': { price: 3, amount: 1000, unit: 'ml' } }, stores: { 'own-milk': 'Coles' },
+    pantry: { 'own-milk': { g: 500 }, 'own-oats': { g: 200 } }, extra: ['own-milk'], ticked: ['own-milk'], dropped: [],
+  };
+  const x = C.applySetup(before, data, ingredients);
+  assert.deepEqual(x.custom.map((i) => i.id), ['own-oats']);
+  assert.equal(x.prices['own-milk'], undefined);
+  assert.equal(x.stores['own-milk'], undefined);
+  assert.equal(x.pantry['own-milk'], undefined);
+  assert.deepEqual(x.pantry['own-oats'], { g: 200 });
+  assert.deepEqual(x.extra, []);
+  assert.deepEqual(x.ticked, []);
+  assert.deepEqual(x.dropped, ['own-milk']);
+});
+
 test('a batch is eaten until the same meal is cooked again', () => {
   // Sunday and Thursday cooks, 4 serves eaten over 4 days: Sun–Wed, then Thu–Sat.
   const cook = { Bowl: { days: [0, 4], over: 4 } };
