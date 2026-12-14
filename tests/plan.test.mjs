@@ -356,3 +356,16 @@ test('this month counts from the 1st; a month of the plan is about 4.35 weeks', 
   assert.ok(Math.abs(mc.total - 0.4) < 1e-9);
   assert.ok(Math.abs(C.WEEKS_A_MONTH - 4.345) < 0.001);
 });
+
+test('one serve a day: each cook lasts until the next, so Sun + Thu makes 4 then 3, and a week is 7 serves', () => {
+  assert.equal(C.daysToNextCook([0, 4], 0), 4);
+  assert.equal(C.daysToNextCook([0, 4], 4), 3);
+  assert.equal(C.daysToNextCook([3], 3), 7);
+  const cook = { Bowl: { days: [0, 4], over: 4, daily: true } };
+  const p = C.cookPlan([bowl], {}, cook, cat, {}, {}, '2026-12-13', 7);
+  const made = p.timeline.flatMap((d) => d.cooks.map((c) => [C.WEEKDAYS[C.weekdayOf(d.day)], c.serves]));
+  assert.deepEqual(made, [['Sun', 4], ['Thu', 3]]);
+  assert.equal(C.plannedWeek([bowl], {}, cook, cat).serves, 7);
+  const prices = { chicken_breast: { price: 10, amount: 1, unit: 'kg' } };
+  assert.equal(C.weekCost([bowl], {}, cook, cat, prices).meals[0].serves, 7);
+});

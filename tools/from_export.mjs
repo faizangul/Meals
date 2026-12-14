@@ -40,7 +40,7 @@ const recipes = x.meals.filter((m) => m.mine).map((m) => {
 const cook = {}, servings = {};
 for (const m of x.meals.filter((m) => m.mine)) {
   servings[m.id] = m.servingsPerCook;
-  if (m.cookDays?.length) cook[m.id] = { days: m.cookDays.map((d) => DAYS.indexOf(d)), over: m.eatenOverDays || 4 };
+  if (m.cookDays?.length) cook[m.id] = { days: m.cookDays.map((d) => DAYS.indexOf(d)), over: m.eatenOverDays || 4, ...(m.oneServeADay ? { daily: true } : {}) };
 }
 const pack = {
   format: 'meals-pack', version: 2, name: 'My meals', from: x.exported,

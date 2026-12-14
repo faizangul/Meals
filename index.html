@@ -237,7 +237,7 @@ details.more summary{cursor:pointer;list-style:none;color:var(--accent);font-wei
 <input type="file" id="file" hidden>
 <script type="module">
 import * as C from './core.js';
-const BUILD = 43;
+const BUILD = 44;
 // Same storage as before, so nothing already on the phone is lost.
 const KS = 'meals.state.v1', KR = 'meals.recipes.v1', KC = 'meals.catalogue.v1';
 const load = (k, d) => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch { return d; } };
@@ -518,8 +518,9 @@ function cookCard(r) {
   const c = st.cook[r.id] || { days: [], over: 4 }, serves = adj(r.id).servings || r.servings || 1;
   return `<div class="card" style="margin-top:10px"><b>Cooking plan</b><p class="small mute" style="margin-top:2px">Pick the days you cook it. Shop then works out what to buy and which day to go.</p>
   <div class="days" style="margin-top:10px" role="group" aria-label="Days you cook it">${ORDER.map((d) => { const on = c.days.includes(d); return `<button class="chip ${on ? 'on' : ''}" data-a="cday" data-v="${esc(r.id)}" data-d="${d}" aria-pressed="${on}">${C.WEEKDAYS[d]}</button>`; }).join('')}</div>
-  <div class="grid2"><label class="field"><span>Serves you'll eat</span><input inputmode="decimal" data-cserve="${esc(r.id)}" value="${C.fmtQty(serves)}"></label><label class="field"><span>Eaten over (days)</span><input inputmode="numeric" data-cover="${esc(r.id)}" value="${c.over || 4}"></label></div>
-  ${c.days.length ? `<p class="small mute" style="margin-top:8px">${serveWord(serves)} each ${C.listWords(ORDER.filter((d) => c.days.includes(d)).map((d) => C.WEEKDAYS[d]))}, eaten over ${c.over || 4} ${plural('day', c.over || 4)}.</p>` : ''}</div>`;
+  <label class="switch" style="margin-top:6px;padding:10px 0 0"><span><b>One serve a day, every day</b><span class="small mute" style="display:block">Each cook makes just enough to last until the next one.</span></span><input type="checkbox" data-cdaily="${esc(r.id)}" ${c.daily ? 'checked' : ''}></label>
+  ${c.daily ? '' : `<div class="grid2"><label class="field"><span>Serves you'll eat</span><input inputmode="decimal" data-cserve="${esc(r.id)}" value="${C.fmtQty(serves)}"></label><label class="field"><span>Eaten over (days)</span><input inputmode="numeric" data-cover="${esc(r.id)}" value="${c.over || 4}"></label></div>`}
+  ${!c.days.length ? '' : c.daily ? `<p class="small mute" style="margin-top:8px">${C.listWords(ORDER.filter((d) => c.days.includes(d)).map((d) => `${C.WEEKDAYS[d]} ${serveWord(C.daysToNextCook(c.days, d))}`))}: 7 a week.</p>` : `<p class="small mute" style="margin-top:8px">${serveWord(serves)} each ${C.listWords(ORDER.filter((d) => c.days.includes(d)).map((d) => C.WEEKDAYS[d]))}, eaten over ${c.over || 4} ${plural('day', c.over || 4)}.</p>`}</div>`;
 }
 function recipeSheet(id, keep) {
   const r = byId(id);
@@ -551,7 +552,7 @@ function recipeSheet(id, keep) {
 let made = null;
 function startMade(kind, id) {
   const r = byId(id), k = C.canCook(r, adj(id), cat, st.pantry);
-  made = { kind, id, serves: kind === 'cook' ? (adj(id).servings || r.servings || 1) : 1, skip: new Set(C.missingIdx(k)), day: kind === 'eat' ? theDay() : today() };
+  made = { kind, id, serves: kind === 'cook' ? (st.cook[id]?.daily && st.cook[id].days?.length ? C.daysToNextCook(st.cook[id].days, C.weekdayOf(today())) : adj(id).servings || r.servings || 1) : 1, skip: new Set(C.missingIdx(k)), day: kind === 'eat' ? theDay() : today() };
   madeSheet();
 }
 function madeSheet(keep) {
@@ -1344,6 +1345,7 @@ document.addEventListener('change', (ev) => {
   if (t.id === 'ab-aisle' || t.id === 'ab-track') syncMacroSwitch('ab');
   if (t.id === 'pa-aisle' || t.id === 'pa-track') syncMacroSwitch('pa');
   if (draft && t.dataset.br === 'unit') { syncDraft(); $('#b-preview').innerHTML = draftPreview(); }
+  if (t.dataset.cdaily) { const id = t.dataset.cdaily; st.cook = { ...st.cook, [id]: { days: [], over: 4, ...st.cook[id], daily: t.checked } }; persist(); render(); recipeSheet(id, true); }
   if (t.dataset.reg) { const r = byId(t.dataset.reg); if (r) { r.weekly = t.checked; save(KR, recipes); syncItems(); persist(); render(); recipeSheet(r.id, true); toast(t.checked ? 'On every shop list' : 'Off the shop list'); } }
   if (t.id === 'pr-unit' && $('#pr-eachf')) { $('#pr-eachf').hidden = $('#pr-eachn').hidden = t.value !== 'pcs'; }
   if (t.matches('[data-shopday]')) { st.shopDay = +t.value; persist(); render(); toast(`Weekly shop on ${C.WEEKDAYS[st.shopDay]}`); }

@@ -1,7 +1,7 @@
 // Meals: all the sums and decisions, with no screen code, so they can be tested.
 
 // Raised with BUILD in index.html and CACHE in sw.js, which checks that all three match before switching over.
-export const VERSION = 43;
+export const VERSION = 44;
 
 // How long a rating keeps a recipe out of the rotation, in days.
 export const REPEAT_DAYS = { 5: 7, 4: 14, 3: 30, 2: 75, 1: Infinity };
@@ -1062,6 +1062,19 @@ export const undrop = (dropped, ids) => (dropped || []).filter((id) => !ids.incl
 export const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 export const weekdayOf = (key) => { const p = parts(key); return new Date(p[0], p[1], p[2]).getDay(); };
 export const planned = (recipes, cook) => recipes.filter((r) => r.weekly && cook?.[r.id]?.days?.length);
+// One serve a day, every day (c.daily): each cook makes just enough to last until the same meal's next cook,
+// so Sun + Thu is 4 serves on Sunday and 3 on Thursday. Otherwise every cook makes the meal's usual serves.
+export function daysToNextCook(days, wd) {
+  const ds = [...new Set(days)].sort((a, b) => a - b);
+  if (!ds.length) return 7;
+  const next = ds.find((d) => d > wd);
+  return next != null ? next - wd : 7 - wd + ds[0];
+}
+export function servesOn(r, c, adj, wd) {
+  if (c?.daily && c.days?.length) return daysToNextCook(c.days, wd);
+  return Math.max(0.5, adj?.servings || r.servings || 1);
+}
+export const servesAWeek = (r, c, adj) => (c?.daily ? 7 : (c?.days?.length || 0) * servesOn(r, c, adj, 0));
 
 // What one cook takes from the pantry, in grams per ingredient (the same rules as the shop list).
 function cookNeeds(recipe, adj, cat, prices) {
@@ -1091,9 +1104,9 @@ export function cookPlan(recipes, adjust, cook, cat, prices, pantry, today, hori
   for (let i = 0; i < horizon; i++) {
     const day = addDays(today, i), wd = weekdayOf(day);
     for (const r of meals) if (cook[r.id].days.includes(wd)) {
-      const serves = Math.max(0.5, adjust?.[r.id]?.servings || r.servings || 1);
+      const c = cook[r.id], serves = servesOn(r, c, adjust?.[r.id], wd);
       const cooked = (batches || []).some((b) => b.meal === r.id && b.day === day) || (opts.log || []).some((x) => x.meal === r.id && x.day === day && !x.batch);
-      cooks.push({ day, recipe: r, serves, cooked, over: Math.max(1, Math.round(cook[r.id].over || 4)), need: cooked ? new Map() : cookNeeds(r, adjust?.[r.id] || {}, cat, prices) });
+      cooks.push({ day, recipe: r, serves, cooked, over: c.daily ? serves : Math.max(1, Math.round(c.over || 4)), need: cooked ? new Map() : cookNeeds(r, { ...(adjust?.[r.id] || {}), servings: serves }, cat, prices) });
     }
   }
   const start = (id) => { const e = pantry?.[id]; return !e ? 0 : e.g == null ? Infinity : e.g; };
@@ -1222,7 +1235,7 @@ export function exportForClaude(st, recipes, cat, today) {
     const out = {
       id: r.id, name: r.name, mine: !!r.own, regular: !!r.weekly,
       servingsPerCook: st.adjust?.[r.id]?.servings || r.servings || 1,
-      cookDays: (plan?.days || []).map(day), eatenOverDays: plan?.days?.length ? plan.over || 4 : null,
+      cookDays: (plan?.days || []).map(day), eatenOverDays: plan?.days?.length ? plan.over || 4 : null, oneServeADay: !!plan?.daily,
       macrosPerServe: r.noMacros ? null : { kcal: r.kcal, protein: r.p, carbs: r.c, fat: r.f },
     };
     if (r.own) {
@@ -1288,7 +1301,7 @@ export function applySetup(state, data, base) {
   const mealIds = new Set(recipes.map((r) => r.id));
   const cook = { ...state.cook };
   for (const id of mealIds) delete cook[id];
-  for (const [id, c] of Object.entries(plan.cook || {})) if (mealIds.has(id) && Array.isArray(c?.days)) cook[id] = { days: c.days.filter((d) => d >= 0 && d <= 6), over: Math.max(1, Math.round(c.over || 4)) };
+  for (const [id, c] of Object.entries(plan.cook || {})) if (mealIds.has(id) && Array.isArray(c?.days)) cook[id] = { days: c.days.filter((d) => d >= 0 && d <= 6), over: Math.max(1, Math.round(c.over || 4)), ...(c.daily ? { daily: true } : {}) };
   const adjust = { ...state.adjust };
   for (const [id, n] of Object.entries(plan.servings || {})) if (mealIds.has(id) && n > 0) adjust[id] = { ...adjust[id], servings: n };
   const touched = new Set([...ids, ...Object.keys(data.prices || {}), ...Object.keys(data.stores || {})]);
@@ -1340,7 +1353,7 @@ export function weekEatenCost(log, today, recipes, adjust, cat, prices, from = w
 export function plannedWeek(recipes, adjust, cook, cat) {
   const sum = { kcal: 0, p: 0, c: 0, f: 0, serves: 0, missing: [] };
   for (const r of planned(recipes, cook)) {
-    const serves = cook[r.id].days.length * Math.max(0.5, adjust?.[r.id]?.servings || r.servings || 1);
+    const serves = servesAWeek(r, cook[r.id], adjust?.[r.id]);
     if (r.noMacros) { sum.missing.push(r.name); continue; }
     const { per } = viewRecipe(r, adjust?.[r.id] || {}, cat);
     for (const k of MACROS) sum[k] += per[k] * serves;
@@ -1354,7 +1367,7 @@ export function plannedWeek(recipes, adjust, cook, cat) {
 export function weekCost(recipes, adjust, cook, cat, prices) {
   const meals = [];
   for (const r of planned(recipes, cook)) {
-    const serves = cook[r.id].days.length * Math.max(0.5, adjust?.[r.id]?.servings || r.servings || 1);
+    const serves = servesAWeek(r, cook[r.id], adjust?.[r.id]);
     const sc = serveCosts(viewRecipe(r, adjust?.[r.id] || {}, cat, prices));
     meals.push({ id: r.id, name: r.name, serves, perServe: sc.total, cost: sc.total * serves, unpriced: sc.unpriced });
   }
