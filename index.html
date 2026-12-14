@@ -237,7 +237,7 @@ details.more summary{cursor:pointer;list-style:none;color:var(--accent);font-wei
 <input type="file" id="file" hidden>
 <script type="module">
 import * as C from './core.js';
-const BUILD = 40;
+const BUILD = 41;
 // Same storage as before, so nothing already on the phone is lost.
 const KS = 'meals.state.v1', KR = 'meals.recipes.v1', KC = 'meals.catalogue.v1';
 const load = (k, d) => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch { return d; } };
@@ -432,6 +432,7 @@ function todayPlan() {
 function weekCard(goal) {
   const w = C.weekEaten(st.log, today()), pl = C.planned(recipes, st.cook).length ? C.plannedWeek(recipes, st.adjust, st.cook, cat) : null;
   if (!w.logged && !pl) return '';
+  const wc = pl ? C.weekCost(recipes, st.adjust, st.cook, cat, st.prices) : null;
   const cols = [['Eaten so far', w], ...(pl ? [['Plan', pl]] : []), ...(goal ? [['Target', Object.fromEntries(['kcal', 'p', 'c', 'f'].map((k) => [k, goal[k] * 7]))]] : [])];
   const rowsOf = [['kcal', 'Calories', ''], ['p', 'Protein', 'g'], ['c', 'Carbs', 'g'], ['f', 'Fat', 'g']];
   const cell = (v, u) => `${Math.round(v).toLocaleString('en-AU')}${u}`;
@@ -440,6 +441,7 @@ function weekCard(goal) {
   <span></span>${cols.map(([n], i) => `<span class="small mute">${n}${i === 0 ? `<br>${span}` : n === 'Plan' ? '<br>Mon–Sun' : '<br>×7 days'}</span>`).join('')}
   ${rowsOf.map(([k, n, u]) => `<b>${n}</b>${cols.map(([, v]) => `<span class="num">${cell(v[k], u)}</span>`).join('')}`).join('')}</div>
   ${pl ? `<p class="small mute num" style="margin-top:10px">Your plan a day: ${R(pl.kcal / 7)} kcal · ${R(pl.p / 7)}g protein${pl.missing.length ? ` · not counting ${esc(C.listWords(pl.missing))} (no macros)` : ''}</p>` : ''}
+  ${pl && wc?.total ? `<a class="row between" href="#shop" style="color:inherit;margin-top:10px;padding-top:10px;border-top:1px solid var(--line)"><span><b>Food cost a week</b><span class="small mute num" style="display:block">About ${C.aud(wc.total / 7)} a day${wc.unpriced.length ? ` · not counting ${esc(C.listWords(wc.unpriced))} (no price)` : ''}</span></span><b class="num" style="flex:none">${C.aud(wc.total)}${wc.unpriced.length ? '+' : ''}</b></a>` : ''}
   ${w.logged ? `<p class="small mute num" style="margin-top:4px">Eaten a day so far: ${R(w.kcal / w.days)} kcal · ${R(w.p / w.days)}g protein</p>` : ''}</div>`;
 }
 // Regular meals one tap away. Anything missing from the pantry opens the untick sheet first.
