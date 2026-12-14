@@ -1,7 +1,7 @@
 // Meals: all the sums and decisions, with no screen code, so they can be tested.
 
 // Raised with BUILD in index.html and CACHE in sw.js, which checks that all three match before switching over.
-export const VERSION = 39;
+export const VERSION = 40;
 
 // How long a rating keeps a recipe out of the rotation, in days.
 export const REPEAT_DAYS = { 5: 7, 4: 14, 3: 30, 2: 75, 1: Infinity };
@@ -1321,6 +1321,19 @@ export function plannedWeek(recipes, adjust, cook, cat) {
     sum.serves += serves;
   }
   return sum;
+}
+
+// What a usual week of your cooking plan costs: each planned meal's serves a week × its cost a serve
+// (a share of each pack, so jars and spices count only what you use). Dearest meal first.
+export function weekCost(recipes, adjust, cook, cat, prices) {
+  const meals = [];
+  for (const r of planned(recipes, cook)) {
+    const serves = cook[r.id].days.length * Math.max(0.5, adjust?.[r.id]?.servings || r.servings || 1);
+    const sc = serveCosts(viewRecipe(r, adjust?.[r.id] || {}, cat, prices));
+    meals.push({ id: r.id, name: r.name, serves, perServe: sc.total, cost: sc.total * serves, unpriced: sc.unpriced });
+  }
+  meals.sort((x, y) => y.cost - x.cost);
+  return { total: meals.reduce((n, m) => n + m.cost, 0), meals, unpriced: [...new Set(meals.flatMap((m) => m.unpriced))] };
 }
 
 // ---------- Bulk buys and the freezer. Things worth freezing: meat and bread.

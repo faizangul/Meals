@@ -323,3 +323,12 @@ test('a serve costs its share of each priced pack, dearest first; unpriced items
   assert.ok(Math.abs(sc.rows[0].share - 1 / 1.1) < 1e-9);
   assert.deepEqual(sc.unpriced, ['Salt']);
 });
+
+test('a usual week costs each planned meal\'s serves a week times its cost a serve', () => {
+  const r = meal('Bowl', [['chicken_breast', 400], ['rice_dry', 200]]);
+  const prices = { chicken_breast: { price: 10, amount: 1, unit: 'kg' }, rice_dry: { price: 2, amount: 1000, unit: 'g' } };
+  const w = C.weekCost([r, meal('Other', [['rice_dry', 100]], { weekly: false })], { Bowl: { servings: 4 } }, { Bowl: { days: [0, 4], over: 4 } }, cat, prices);
+  assert.equal(w.meals.length, 1);
+  assert.equal(w.meals[0].serves, 8);
+  assert.ok(Math.abs(w.total - 8.8) < 1e-9);
+});
