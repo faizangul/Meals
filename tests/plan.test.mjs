@@ -346,3 +346,13 @@ test('what you ate this week costs its meals by the serve and other food by the 
   assert.ok(Math.abs(ec.total - (2.2 + 1 + 1)) < 1e-9);
   assert.deepEqual(ec.unpriced, []);
 });
+
+test('this month counts from the 1st; a month of the plan is about 4.35 weeks', () => {
+  const r = meal('Bowl', [['rice_dry', 400]]);
+  const prices = { rice_dry: { price: 2, amount: 1000, unit: 'g' } };
+  const log = [{ id: 'a', meal: 'Bowl', day: '2026-12-01', serves: 1 }, { id: 'b', meal: 'Bowl', day: '2026-11-30', serves: 1 }, { id: 'c', meal: 'Bowl', day: '2026-12-14', serves: 1 }];
+  assert.equal(C.monthStart('2026-12-14'), '2026-12-01');
+  const mc = C.weekEatenCost(log, '2026-12-14', [r], {}, cat, prices, C.monthStart('2026-12-14'));
+  assert.ok(Math.abs(mc.total - 0.4) < 1e-9);
+  assert.ok(Math.abs(C.WEEKS_A_MONTH - 4.345) < 0.001);
+});

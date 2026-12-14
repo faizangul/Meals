@@ -1,7 +1,7 @@
 // Meals: all the sums and decisions, with no screen code, so they can be tested.
 
 // Raised with BUILD in index.html and CACHE in sw.js, which checks that all three match before switching over.
-export const VERSION = 42;
+export const VERSION = 43;
 
 // How long a rating keeps a recipe out of the rotation, in days.
 export const REPEAT_DAYS = { 5: 7, 4: 14, 3: 30, 2: 75, 1: Infinity };
@@ -1312,8 +1312,10 @@ export function weekEaten(log, today) {
 }
 // What the food logged from Monday to today cost, at your current prices: a meal is its cost a serve × serves
 // (less anything it was made without), other food its share of the pack. Things with no price are named, not counted.
-export function weekEatenCost(log, today, recipes, adjust, cat, prices) {
-  const from = weekStart(today);
+// A month of the plan is a week × 365 / 12 / 7 (about 4.35 weeks).
+export const WEEKS_A_MONTH = 365 / 12 / 7;
+export const monthStart = (today) => `${today.slice(0, 7)}-01`;
+export function weekEatenCost(log, today, recipes, adjust, cat, prices, from = weekStart(today)) {
   const byId = new Map(recipes.map((r) => [r.id, r]));
   let total = 0;
   const unpriced = new Set();

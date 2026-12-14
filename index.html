@@ -237,7 +237,7 @@ details.more summary{cursor:pointer;list-style:none;color:var(--accent);font-wei
 <input type="file" id="file" hidden>
 <script type="module">
 import * as C from './core.js';
-const BUILD = 42;
+const BUILD = 43;
 // Same storage as before, so nothing already on the phone is lost.
 const KS = 'meals.state.v1', KR = 'meals.recipes.v1', KC = 'meals.catalogue.v1';
 const load = (k, d) => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch { return d; } };
@@ -431,9 +431,10 @@ function todayPlan() {
 // This week, Monday to Sunday: eaten so far, and what the cooking plan gives over the whole week.
 function weekCard(goal) {
   const w = C.weekEaten(st.log, today()), pl = C.planned(recipes, st.cook).length ? C.plannedWeek(recipes, st.adjust, st.cook, cat) : null;
-  if (!w.logged && !pl) return '';
+  if (!w.logged && !pl && !st.log.some((x) => x.day >= C.monthStart(today()))) return '';
   const wc = pl ? C.weekCost(recipes, st.adjust, st.cook, cat, st.prices) : null;
   const ec = C.weekEatenCost(st.log, today(), recipes, st.adjust, cat, st.prices);
+  const mc = C.weekEatenCost(st.log, today(), recipes, st.adjust, cat, st.prices, C.monthStart(today()));
   const cols = [['Eaten so far', w], ...(pl ? [['Plan', pl]] : []), ...(goal ? [['Target', Object.fromEntries(['kcal', 'p', 'c', 'f'].map((k) => [k, goal[k] * 7]))]] : [])];
   const rowsOf = [['kcal', 'Calories', ''], ['p', 'Protein', 'g'], ['c', 'Carbs', 'g'], ['f', 'Fat', 'g']];
   const cell = (v, u) => `${Math.round(v).toLocaleString('en-AU')}${u}`;
@@ -442,8 +443,11 @@ function weekCard(goal) {
   <span></span>${cols.map(([n], i) => `<span class="small mute">${n}${i === 0 ? `<br>${span}` : n === 'Plan' ? '<br>Mon–Sun' : '<br>×7 days'}</span>`).join('')}
   ${rowsOf.map(([k, n, u]) => `<b>${n}</b>${cols.map(([, v]) => `<span class="num">${cell(v[k], u)}</span>`).join('')}`).join('')}</div>
   ${pl ? `<p class="small mute num" style="margin-top:10px">Your plan a day: ${R(pl.kcal / 7)} kcal · ${R(pl.p / 7)}g protein${pl.missing.length ? ` · not counting ${esc(C.listWords(pl.missing))} (no macros)` : ''}</p>` : ''}
-  ${pl && wc?.total || ec.total ? `<a class="row between" href="#shop" style="color:inherit;margin-top:10px;padding-top:10px;border-top:1px solid var(--line);gap:12px;align-items:flex-start"><span style="min-width:0"><b>Food cost</b><span class="small mute num" style="display:block">${pl && wc?.total ? `Plan: ${C.aud(wc.total)}${wc.unpriced.length ? '+' : ''} a week, about ${C.aud(wc.total / 7)} a day` : ''}${(ec.unpriced.length || wc?.unpriced.length) ? ` · not counting ${esc(C.listWords([...new Set([...ec.unpriced, ...(wc?.unpriced || [])])]))} (no price)` : ''}</span></span><span class="num" style="flex:none;text-align:right"><b>${C.aud(ec.total)}${ec.unpriced.length ? '+' : ''}</b><span class="small mute" style="display:block">eaten ${span}</span></span></a>` : ''}
-  ${w.logged ? `<p class="small mute num" style="margin-top:4px">Eaten a day so far: ${R(w.kcal / w.days)} kcal · ${R(w.p / w.days)}g protein</p>` : ''}</div>`;
+  ${w.logged ? `<p class="small mute num" style="margin-top:4px">Eaten a day so far: ${R(w.kcal / w.days)} kcal · ${R(w.p / w.days)}g protein</p>` : ''}
+  ${pl && wc?.total || mc.total ? `<a href="#shop" style="display:block;color:inherit;margin-top:12px;padding-top:10px;border-top:1px solid var(--line)"><div class="weekgrid" style="grid-template-columns:minmax(0,1fr) auto auto"><b>Food cost</b><span class="small mute">This week</span><span class="small mute">This month</span>
+  <span class="small" style="text-align:left">Eaten so far</span><span class="num">${C.aud(ec.total)}${ec.unpriced.length ? '+' : ''}</span><span class="num">${C.aud(mc.total)}${mc.unpriced.length ? '+' : ''}</span>
+  ${pl && wc?.total ? `<span class="small" style="text-align:left">Plan</span><span class="num">${C.aud(wc.total)}${wc.unpriced.length ? '+' : ''}</span><span class="num">${C.aud(wc.total * C.WEEKS_A_MONTH)}${wc.unpriced.length ? '+' : ''}</span>` : ''}</div>
+  <p class="small mute num" style="margin-top:6px">${pl && wc?.total ? `Your plan is about ${C.aud(wc.total / 7)} a day.` : ''}${(mc.unpriced.length || wc?.unpriced.length) ? ` Not counting ${esc(C.listWords([...new Set([...mc.unpriced, ...(wc?.unpriced || [])])]))} (no price).` : ''}</p></a>` : ''}</div>`;
 }
 // Regular meals one tap away. Anything missing from the pantry opens the untick sheet first.
 function quickRows(eaten, ready) {
@@ -863,7 +867,7 @@ function planCard(plan, l) {
 function weekCostCard() {
   const w = C.weekCost(recipes, st.adjust, st.cook, cat, st.prices);
   if (!w.meals.length || !w.total) return '';
-  return `<h3>A usual week: ${C.aud(w.total)}${w.unpriced.length ? '+' : ''}</h3><div class="list">${w.meals.map((m) => `<button class="line" data-a="recipe" data-v="${esc(m.id)}"><div class="grow"><b>${esc(m.name)}</b><div class="small mute num">${serveWord(m.serves)} × ${C.aud(m.perServe)}</div></div><span class="num" style="flex:none">${C.aud(m.cost)}</span><span class="chev" aria-hidden="true">›</span></button>`).join('')}</div>
+  return `<h3>A usual week: ${C.aud(w.total)}${w.unpriced.length ? '+' : ''} <span class="small mute num" style="font-weight:400">· ${C.aud(w.total * C.WEEKS_A_MONTH)} a month</span></h3><div class="list">${w.meals.map((m) => `<button class="line" data-a="recipe" data-v="${esc(m.id)}"><div class="grow"><b>${esc(m.name)}</b><div class="small mute num">${serveWord(m.serves)} × ${C.aud(m.perServe)}</div></div><span class="num" style="flex:none">${C.aud(m.cost)}</span><span class="chev" aria-hidden="true">›</span></button>`).join('')}</div>
   <p class="small mute" style="margin:6px 2px 0">${w.unpriced.length ? `<span class="hot">No price yet for ${esc(C.listWords(w.unpriced))}, so it's not counted.</span> ` : ''}The food your cooking plan uses in a week, as a share of each pack. A single shop can cost more or less, because you buy whole packs and some last longer than a week.</p>`;
 }
 function renderShop() {
