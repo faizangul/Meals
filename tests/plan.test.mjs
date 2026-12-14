@@ -332,3 +332,17 @@ test('a usual week costs each planned meal\'s serves a week times its cost a ser
   assert.equal(w.meals[0].serves, 8);
   assert.ok(Math.abs(w.total - 8.8) < 1e-9);
 });
+
+test('what you ate this week costs its meals by the serve and other food by the pack share; last week is left out', () => {
+  const r = meal('Bowl', [['chicken_breast', 400], ['rice_dry', 200]]);
+  const prices = { chicken_breast: { price: 10, amount: 1, unit: 'kg' }, rice_dry: { price: 2, amount: 1000, unit: 'g' } };
+  const log = [
+    { id: 'a', meal: 'Bowl', day: '2026-12-14', serves: 2 },
+    { id: 'b', meal: 'Bowl', day: '2026-12-15', serves: 1, without: ['rice_dry'] },
+    { id: 'c', food: 'rice_dry', g: 500, day: '2026-12-15', serves: 1 },
+    { id: 'd', meal: 'Bowl', day: '2026-12-13', serves: 5 },
+  ];
+  const ec = C.weekEatenCost(log, '2026-12-15', [r], {}, cat, prices);
+  assert.ok(Math.abs(ec.total - (2.2 + 1 + 1)) < 1e-9);
+  assert.deepEqual(ec.unpriced, []);
+});

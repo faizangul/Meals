@@ -1,7 +1,7 @@
 // Meals: all the sums and decisions, with no screen code, so they can be tested.
 
 // Raised with BUILD in index.html and CACHE in sw.js, which checks that all three match before switching over.
-export const VERSION = 41;
+export const VERSION = 42;
 
 // How long a rating keeps a recipe out of the rotation, in days.
 export const REPEAT_DAYS = { 5: 7, 4: 14, 3: 30, 2: 75, 1: Infinity };
@@ -358,7 +358,7 @@ export function serveCosts(view) {
   for (const it of view.items) {
     if (!it.ingredient || it.optional || !(it.perG > 0)) continue;
     if (!it.price) { unpriced.push(it.ingredient.name); continue; }
-    rows.push({ id: it.ingredient.id, name: it.ingredient.name, g: it.perG, cost: (it.perG / it.price.g) * it.price.price });
+    rows.push({ id: it.ingredient.id, name: it.ingredient.name, label: (it.name || it.text || '').toLowerCase(), g: it.perG, cost: (it.perG / it.price.g) * it.price.price });
   }
   const total = rows.reduce((n, r) => n + r.cost, 0);
   for (const r of rows) r.share = total ? r.cost / total : 0;
@@ -1309,6 +1309,30 @@ export function weekEaten(log, today) {
   const sum = { kcal: 0, p: 0, c: 0, f: 0 };
   for (const d of days) for (const k of MACROS) sum[k] += d[k];
   return { ...sum, from, days: days.length, logged: days.filter((d) => d.count).length };
+}
+// What the food logged from Monday to today cost, at your current prices: a meal is its cost a serve × serves
+// (less anything it was made without), other food its share of the pack. Things with no price are named, not counted.
+export function weekEatenCost(log, today, recipes, adjust, cat, prices) {
+  const from = weekStart(today);
+  const byId = new Map(recipes.map((r) => [r.id, r]));
+  let total = 0;
+  const unpriced = new Set();
+  for (const x of log) {
+    if (x.type || x.day < from || x.day > today) continue;
+    if (x.food) {
+      const ing = cat.get(x.food), p = ing ? priceOf(ing, prices) : null;
+      if (p && x.g > 0) total += (x.g / p.g) * p.price;
+      else if (ing) unpriced.add(ing.name);
+      continue;
+    }
+    const r = byId.get(x.meal);
+    if (!r) { if (x.name) unpriced.add(x.name); continue; }
+    const sc = serveCosts(viewRecipe(r, adjust?.[r.id] || {}, cat, prices));
+    const skip = new Set(x.without || []);
+    total += sc.rows.filter((row) => !skip.has(row.label)).reduce((n, row) => n + row.cost, 0) * (x.serves || 1);
+    for (const n of sc.unpriced) if (!skip.has(n.toLowerCase())) unpriced.add(n);
+  }
+  return { total, unpriced: [...unpriced] };
 }
 // Every planned cook in a week: serves × macros a serve. Meals without macros are named, not counted as zero.
 export function plannedWeek(recipes, adjust, cook, cat) {
