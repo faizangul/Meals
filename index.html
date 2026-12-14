@@ -237,7 +237,7 @@ details.more summary{cursor:pointer;list-style:none;color:var(--accent);font-wei
 <input type="file" id="file" hidden>
 <script type="module">
 import * as C from './core.js';
-const BUILD = 36;
+const BUILD = 37;
 // Same storage as before, so nothing already on the phone is lost.
 const KS = 'meals.state.v1', KR = 'meals.recipes.v1', KC = 'meals.catalogue.v1';
 const load = (k, d) => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch { return d; } };
@@ -340,15 +340,14 @@ const byName = (q) => { q = String(q || '').trim().toLowerCase(); return q ? row
 const ingList = () => `<datalist id="ing-list">${rows.filter((r) => r.id !== 'water').map((r) => `<option value="${esc(r.name)}">`).join('')}</datalist>`;
 
 // ---------- Charts. Plain SVG and CSS, coloured from the page's own variables so dark mode follows.
-const hasTarget = () => ['kcal', 'p', 'c', 'f'].some((k) => st.target[k] !== blank().target[k]);
 function ring(kcal, goal) {
   const r = 54, len = 2 * Math.PI * r, pct = goal ? Math.min(1, kcal / goal) : kcal > 0 ? 1 : 0, over = goal && kcal > goal * 1.08;
   return `<div class="ring" role="img" aria-label="${R(kcal)} calories${goal ? ` of ${R(goal)}` : ''}"><svg viewBox="0 0 132 132"><circle cx="66" cy="66" r="${r}" fill="none" stroke="var(--soft)" stroke-width="12"/><circle cx="66" cy="66" r="${r}" fill="none" stroke="${over ? 'var(--hot)' : 'var(--accent)'}" stroke-width="12" stroke-linecap="round" stroke-dasharray="${(len * pct).toFixed(1)} ${len.toFixed(1)}"/></svg><div><b>${R(kcal)}</b><span>${goal ? `of ${R(goal)} kcal` : 'kcal'}</span>${goal ? `<span class="${over ? 'hot' : ''}">${over ? `${R(kcal - goal)} over` : `${R(Math.max(0, goal - kcal))} left`}</span>` : ''}</div></div>`;
 }
 // Bars only mean something against a target; without one, just the numbers.
 const macroBars = (m, goal) => MAC.map(([k, n, c]) => `<div class="mbar" style="--c:${c}"><div class="top"><b><span class="key"></span>${n}</b><span>${R(m[k])}${goal ? ` / ${R(goal[k])}` : ''} g</span></div>${goal ? `<i><u style="width:${Math.min(100, (m[k] / goal[k]) * 100).toFixed(0)}%"></u></i>` : ''}</div>`).join('');
-// For one meal: how much of the day's target it is.
-const mealBars = (m) => (hasTarget() ? `${macroBars(m, st.target)}<p class="small mute" style="margin-top:2px">Bars show how much of your daily target this is.</p>` : macroBars(m, null));
+// For one meal: its macros as plain numbers (there are no daily targets).
+const mealBars = (m) => macroBars(m, null);
 // Where the calories come from: protein and carbs 4 kcal a gram, fat 9.
 function split(m) {
   const e = C.energySplit(m);
@@ -383,7 +382,7 @@ function weekChart(days, goal) {
 }
 const hbars = (rowsIn, fmt) => { const max = Math.max(...rowsIn.map((r) => r.v), 1e-9); return rowsIn.map((r) => `<div class="hb"><span class="n">${esc(r.name)}</span><i><u style="width:${Math.max(1, (r.v / max) * 70).toFixed(1)}%"></u><span>${fmt(r.v)}</span></i></div>`).join(''); };
 
-// ---------- Today: what you've eaten, against your targets, with the week behind it
+// ---------- Today: what you've eaten, with the week behind it
 let viewDay = null;
 const theDay = () => viewDay || today();
 const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
@@ -392,7 +391,7 @@ const dayMonth = (key) => new Date(`${key}T12:00`).toLocaleDateString('en-AU', {
 const withoutText = (x) => (x.without?.length ? `<div class="without">Made without ${esc(C.listWords(x.without))}</div>` : '');
 function renderToday() {
   const day = theDay(), isToday = day === today();
-  const had = C.dayEaten(st.log, day), goal = hasTarget() ? st.target : null;
+  const had = C.dayEaten(st.log, day), goal = null; // No daily targets: macros show as plain numbers.
   const eaten = st.log.filter((x) => x.day === day);
   const ready = C.readyBatches(st.batches);
   const soon = C.expiringSoon(st.pantry, cat, today(), 2);
@@ -402,7 +401,7 @@ function renderToday() {
   app.innerHTML = `<div class="head"><div class="row"><button class="iconbtn" data-a="dayback" aria-label="Day before">‹</button><div style="padding:0 4px"><h1 style="font-size:26px">${dayName(day)}</h1><div class="small mute">${dayMonth(day)}</div></div><button class="iconbtn" data-a="daynext" aria-label="Next day" ${isToday ? 'disabled' : ''}>›</button></div>${gear}</div>
   <div class="card"><div class="sum">${ring(had.kcal, goal?.kcal)}<div>${macroBars(had, goal)}</div></div>${split(had)}
   ${had.missing.length ? `<p class="small hot" style="margin-top:8px">No macros yet for ${esc(C.listWords(had.missing))}.</p>` : ''}
-  ${goal ? '' : '<p class="small mute" style="margin-top:10px"><a href="#settings">Set your daily targets</a> to see how you\'re tracking.</p>'}</div>
+</div>
   <div class="two"><a class="btn main" href="#cook">Log a meal</a><button class="btn" data-a="foodpick">Log other food</button></div>
   ${isToday ? todayPlan() : ''}
   ${ready.length ? `<h3>Cooked and ready</h3><div class="list">${ready.map((b) => `<div class="line"><div class="grow" data-a="batch" data-v="${esc(b.id)}" style="cursor:pointer"><b>${esc(b.name)}</b><div class="small mute num">${serveWord(b.left)} left${b.per ? ` · ${R(b.per.kcal)} kcal · ${R(b.per.p)}g protein each` : ''}</div>${withoutText(b)}</div><button class="btn" style="min-height:38px" data-a="eatb" data-v="${esc(b.id)}">Ate one</button></div>`).join('')}</div>` : ''}
@@ -429,7 +428,7 @@ function todayPlan() {
   ${shop ? `<a class="line" href="#shop" style="color:inherit"><div class="grow"><div class="planev"><span class="k ${l.plan.shops[0]?.top ? 'top' : 'shop'}">${l.plan.shops[0]?.top ? 'Top-up' : 'Shop'}</span><b>${l.buy.length} ${plural('item', l.buy.length)}</b></div><div class="small mute num">${l.total ? C.aud(l.total) : ''}${l.absent.length ? `${l.total ? ' + ' : ''}${l.absent.length} without a price` : ''}</div></div><span class="small" style="color:var(--accent);flex:none">See list</span><span class="chev" aria-hidden="true">›</span></a>` : ''}
   ${d.cooks.map(cookRow).join('')}</div>`;
 }
-// This week, Monday to Sunday: eaten so far, what the cooking plan gives over the whole week, and the target × 7.
+// This week, Monday to Sunday: eaten so far, and what the cooking plan gives over the whole week.
 function weekCard(goal) {
   const w = C.weekEaten(st.log, today()), pl = C.planned(recipes, st.cook).length ? C.plannedWeek(recipes, st.adjust, st.cook, cat) : null;
   if (!w.logged && !pl) return '';
@@ -1076,13 +1075,9 @@ function runEntrySheet(id) {
 
 // ---------- Settings
 function renderSettings() {
-  const t = st.target;
-  const n = (k, label) => `<label class="field"><span>${label}</span><input inputmode="numeric" data-t="${k}" value="${t[k]}"></label>`;
   const priced = Object.keys(st.prices).filter((id) => cat.has(id)).length;
   app.innerHTML = `<div class="head"><h1>Settings</h1><a class="iconbtn" href="#today" aria-label="Done">✕</a></div>
-  <h3 style="margin-top:0">Daily targets</h3>
-  <div class="card" style="padding-top:4px"><div class="grid2">${n('kcal', 'Calories')}${n('p', 'Protein (g)')}${n('c', 'Carbs (g)')}${n('f', 'Fat (g)')}</div><button class="btn wide" style="margin-top:12px" data-a="calc">Work these out for me</button></div>
-  <h3>Food</h3>
+  <h3 style="margin-top:0">Food</h3>
   <div class="list"><a class="line" href="#prices" style="color:inherit"><div class="grow"><b>Prices</b><div class="small mute">${priced} ${plural('item', priced)} priced</div></div><span class="chev">›</span></a><button class="line" data-a="mine"><div class="grow"><b>Load my meals</b><div class="small mute">With your code</div></div><span class="chev">›</span></button><button class="line" data-a="import"><div class="grow"><b>Import a recipe file</b></div><span class="chev">›</span></button></div>
   <h3>Backup</h3>
   <div class="card"><p class="small mute">Everything is kept only on this phone. Save a copy to Files now and then.</p><div class="two"><button class="btn" data-a="backup">Save backup</button><button class="btn" data-a="restore">Restore</button></div></div>
@@ -1097,15 +1092,6 @@ function renderPrices() {
   <div class="row"><input id="px-name" list="ing-list" placeholder="Item name, new or from the list" autocomplete="off"><button class="btn" data-a="pxadd">Add</button></div>${ingList()}
   <p class="small mute" style="margin:8px 2px 0">Priced items are in your Pantry too, so each item only needs adding once.</p>
   <div class="list" style="margin-top:12px">${ids.map((id) => { const p = st.prices[id]; return `<button class="line" data-a="price" data-v="${esc(id)}"><div class="grow"><b>${esc(cat.get(id).name)}</b><div class="small mute">${C.aud(p.price)} for ${esc(C.amountLabel(p.amount, p.unit))}</div></div><span class="small mute num">${esc(C.unitPrice(p, cat.get(id)) || '')}</span><span class="chev">›</span></button>`; }).join('') || '<p class="also">No prices yet. Shop shows which items need one.</p>'}</div>`;
-}
-function calcSheet() {
-  const sel = (id, opts) => `<select id="${id}">${opts.map(([v, n]) => `<option value="${v}">${n}</option>`).join('')}</select>`;
-  sheet(`<h2>Work out my targets</h2><p class="mute small" style="margin-top:4px">A starting point. Adjust it as you learn what works.</p>
-  <div class="grid2"><label class="field"><span>Sex</span>${sel('c-sex', [['m', 'Male'], ['f', 'Female']])}</label><label class="field"><span>Age</span><input id="c-age" inputmode="numeric" value="26"></label>
-  <label class="field"><span>Weight (kg)</span><input id="c-kg" inputmode="decimal" value="80"></label><label class="field"><span>Height (cm)</span><input id="c-cm" inputmode="numeric" value="178"></label></div>
-  <label class="field"><span>Activity</span>${sel('c-act', [['1.2', 'Mostly sitting'], ['1.375', 'Train 1 to 3 days'], ['1.55', 'Train 3 to 5 days'], ['1.725', 'Train 6 to 7 days']])}</label>
-  <label class="field"><span>Goal</span>${sel('c-goal', [['-400', 'Lose fat'], ['0', 'Stay the same'], ['250', 'Build muscle']])}</label>
-  <button class="btn main wide" style="margin-top:16px" data-a="calcgo">Use these numbers</button><button class="btn quiet wide" data-a="close">Cancel</button>`);
 }
 function mineSheet() {
   sheet(`<h2>Load my meals</h2><p class="small mute" style="margin-top:3px">Type your code. Your saved meals, items, prices, stores and cooking plan replace the ones on this phone. Amounts in your pantry stay as they are.</p>
@@ -1276,14 +1262,12 @@ const A = {
   },
   proff: (e) => { const { [e.dataset.v]: x, ...rest } = st.prices; st.prices = rest; persist(); closeSheet(); render(); },
   pxadd: () => { const ing = itemNamed($('#px-name').value); if (!ing) { toast('Type an item'); return; } persist(); priceSheet(ing.id); },
-  calc: calcSheet,
-  calcgo: () => { const g = (i) => +$(`#c-${i}`).value; Object.assign(st.target, C.suggestTargets({ sex: $('#c-sex').value, kg: g('kg'), cm: g('cm'), age: g('age'), activity: g('act'), goal: g('goal') })); persist(); closeSheet(); render(); toast('Targets updated'); },
   mine: mineSheet,
   minego: (e) => loadMine(e),
   import: () => chooseFile('recipes'),
   restore: () => chooseFile('restore'),
   backup: () => exportFile(`meals-backup-${today()}.json`, { format: 'meals-backup', version: 1, state: st, recipes }),
-  wipe: () => sheet(`<h2>Erase everything?</h2><p class="mute" style="margin-top:6px">Meals, everything you've logged, pantry, prices and targets all go.</p><button class="btn wide" style="margin-top:16px" data-a="backup">Save a backup first</button><button class="btn main danger wide" style="margin-top:8px" data-a="wipego">Erase everything</button><button class="btn quiet wide" data-a="close">Cancel</button>`),
+  wipe: () => sheet(`<h2>Erase everything?</h2><p class="mute" style="margin-top:6px">Meals, everything you've logged, pantry and prices all go.</p><button class="btn wide" style="margin-top:16px" data-a="backup">Save a backup first</button><button class="btn main danger wide" style="margin-top:8px" data-a="wipego">Erase everything</button><button class="btn quiet wide" data-a="close">Cancel</button>`),
   wipego: () => { recipes = []; save(KR, recipes); for (const k of Object.keys(st)) delete st[k]; Object.assign(st, blank()); rebuildCat(); persist(); closeSheet(); location.hash = '#today'; render(); toast('Erased'); },
   // Train
   runstart: (e) => { const s = C.RUN_STARTS[+e.dataset.v]; st.run = { ...st.run, start: st.run.start || today(), at: s.at, live: null }; persist(); closeSheet(); render(); toast(`Starting: ${C.RUN_PLAN[s.at].title}`); },
@@ -1340,7 +1324,6 @@ document.addEventListener('input', (ev) => {
 });
 document.addEventListener('change', (ev) => {
   const t = ev.target;
-  if (t.dataset.t) { const v = num(t.value); if (Number.isFinite(v) && v > 0) { st.target[t.dataset.t] = v; persist(); } else t.value = st.target[t.dataset.t]; }
   if (t.id === 'ab-aisle' || t.id === 'ab-track') syncMacroSwitch('ab');
   if (t.id === 'pa-aisle' || t.id === 'pa-track') syncMacroSwitch('pa');
   if (draft && t.dataset.br === 'unit') { syncDraft(); $('#b-preview').innerHTML = draftPreview(); }

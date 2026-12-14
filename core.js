@@ -1,7 +1,7 @@
 // Meals: all the sums and decisions, with no screen code, so they can be tested.
 
 // Raised with BUILD in index.html and CACHE in sw.js, which checks that all three match before switching over.
-export const VERSION = 36;
+export const VERSION = 37;
 
 // How long a rating keeps a recipe out of the rotation, in days.
 export const REPEAT_DAYS = { 5: 7, 4: 14, 3: 30, 2: 75, 1: Infinity };
@@ -1235,7 +1235,7 @@ export function exportForClaude(st, recipes, cat, today) {
   return {
     format: 'meals-export', appVersion: VERSION, exported: today,
     note: 'Pantry amounts are left out. Cookbook recipes are listed by name only.',
-    settings: { dailyTarget: st.target ? { kcal: st.target.kcal, protein: st.target.p, carbs: st.target.c, fat: st.target.f } : null, weeklyShopDay: st.shopDay == null ? null : day(st.shopDay), freezeMeat: !!st.freezeMeat },
+    settings: { weeklyShopDay: st.shopDay == null ? null : day(st.shopDay), freezeMeat: !!st.freezeMeat },
     meals, items,
   };
 }
