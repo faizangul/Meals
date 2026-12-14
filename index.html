@@ -237,12 +237,12 @@ details.more summary{cursor:pointer;list-style:none;color:var(--accent);font-wei
 <input type="file" id="file" hidden>
 <script type="module">
 import * as C from './core.js';
-const BUILD = 44;
+const BUILD = 45;
 // Same storage as before, so nothing already on the phone is lost.
 const KS = 'meals.state.v1', KR = 'meals.recipes.v1', KC = 'meals.catalogue.v1';
 const load = (k, d) => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch { return d; } };
 const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { toast('Could not save on this device'); return false; } };
-const blank = () => ({ onboarded: true, mode: 'casual', target: { kcal: 2000, p: 150, c: 200, f: 60, meals: 3 }, diet: [], history: {}, adjust: {}, plan: [], checked: {}, have: [], prices: {}, pantry: {}, custom: [], week: null, code: '', batches: [], log: [], waste: [], extra: [], ticked: [], stores: {}, shopBy: 'store', dropped: [], cook: {}, shopDay: 6, freezeMeat: false, got: {}, frz: {}, run: C.blankRun() });
+const blank = () => ({ onboarded: true, mode: 'casual', target: { kcal: 2000, p: 150, c: 200, f: 60, meals: 3 }, diet: [], history: {}, adjust: {}, plan: [], checked: {}, have: [], prices: {}, pantry: {}, custom: [], week: null, code: '', batches: [], log: [], waste: [], extra: [], ticked: [], stores: {}, shopBy: 'store', dropped: [], cook: {}, shopDay: 6, freezeMeat: false, slots: {}, got: {}, frz: {}, run: C.blankRun() });
 const st = Object.assign(blank(), load(KS, {}));
 function migrate() {
   st.pantry ||= {};
@@ -251,6 +251,7 @@ function migrate() {
   for (const k of ['custom', 'batches', 'log', 'waste', 'extra', 'ticked', 'dropped']) if (!Array.isArray(st[k])) st[k] = [];
   st.target ||= blank().target;
   if (!st.stores || typeof st.stores !== 'object' || Array.isArray(st.stores)) st.stores = {};
+  if (!st.slots || typeof st.slots !== 'object' || Array.isArray(st.slots)) st.slots = {};
   if (!st.run || typeof st.run !== 'object') st.run = C.blankRun();
   if (!Array.isArray(st.run.log)) st.run.log = [];
   if (!(st.run.at >= 0)) st.run.at = 0;
@@ -392,8 +393,9 @@ const withoutText = (x) => (x.without?.length ? `<div class="without">Made witho
 function renderToday() {
   const day = theDay(), isToday = day === today();
   const had = C.dayEaten(st.log, day), goal = null; // No daily targets: macros show as plain numbers.
-  const eaten = st.log.filter((x) => x.day === day);
-  const ready = C.readyBatches(st.batches);
+  const eaten = st.log.filter((x) => x.day === day).sort((a, b) => C.slotRank(st.slots, a.meal) - C.slotRank(st.slots, b.meal) || a.at - b.at);
+  const slotted = new Set(C.daySlots(recipes, st.slots).map((r) => r.id));
+  const ready = C.readyBatches(st.batches).filter((b) => !slotted.has(b.meal));
   const soon = C.expiringSoon(st.pantry, cat, today(), 2);
   const week = C.daysEaten(st.log, today(), 7);
   const logged = week.filter((d) => d.count && d.day !== today());
@@ -403,6 +405,7 @@ function renderToday() {
   ${had.missing.length ? `<p class="small hot" style="margin-top:8px">No macros yet for ${esc(C.listWords(had.missing))}.</p>` : ''}
 </div>
   <div class="two"><a class="btn main" href="#cook">Log a meal</a><button class="btn" data-a="foodpick">Log other food</button></div>
+  ${yourDay(day)}
   ${isToday ? todayPlan() : ''}
   ${ready.length ? `<h3>Cooked and ready</h3><div class="list">${ready.map((b) => `<div class="line"><div class="grow" data-a="batch" data-v="${esc(b.id)}" style="cursor:pointer"><b>${esc(b.name)}</b><div class="small mute num">${serveWord(b.left)} left${b.per ? ` · ${R(b.per.kcal)} kcal · ${R(b.per.p)}g protein each` : ''}</div>${withoutText(b)}</div><button class="btn" style="min-height:38px" data-a="eatb" data-v="${esc(b.id)}">Ate one</button></div>`).join('')}</div>` : ''}
   ${quickRows(eaten, ready)}
@@ -412,12 +415,27 @@ function renderToday() {
   ${weekCard(goal)}
   <h3>Last 7 days</h3><div class="card">${weekChart(week, goal?.kcal)}${avg ? `<p class="small num" style="margin-top:10px"><b>Daily average</b> (${logged.length} ${plural('day', logged.length)} logged)<br><span class="mute">${macroLine(avg)}</span></p>` : ''}</div>`;
 }
+// Your day: meals with a meal of the day, breakfast to snack, each with what's done and one tap to log it.
+function yourDay(day) {
+  const xs = C.daySlots(recipes, st.slots);
+  if (!xs.length) return '';
+  const row = (r) => {
+    const had = st.log.filter((x) => x.day === day && x.meal === r.id).reduce((n, x) => n + (x.serves || 1), 0);
+    const b = C.readyBatches(st.batches, r.id)[0], per = perOf(r);
+    const status = had ? `<span style="color:var(--accent)">Had ${had === 1 ? '✓' : `${C.fmtQty(had)} ✓`}</span>` : b ? `${serveWord(b.left)} left from ${dayName(b.day).toLowerCase() === 'today' ? 'today' : dayName(b.day)}` : per ? `${R(per.kcal)} kcal · ${R(per.p)}g protein` : '';
+    const btn = had ? '' : b ? `<button class="btn" style="min-height:38px" data-a="eatb" data-v="${esc(b.id)}">Ate one</button>` : `<button class="btn" style="min-height:38px" data-a="quick" data-v="${esc(r.id)}">Ate it</button>`;
+    return `<div class="line"><div class="grow" data-a="recipe" data-v="${esc(r.id)}" style="cursor:pointer"><div class="small mute">${C.SLOT_NAMES[st.slots[r.id]]}</div><b>${esc(r.name)}</b><div class="small mute num">${status}</div></div>${btn}</div>`;
+  };
+  return `<h3>Your day</h3><div class="list">${xs.map(row).join('')}</div>`;
+}
 // From the cooking plan: what to shop for and cook today. Nothing shows on a day with neither.
 function todayPlan() {
   if (!C.planned(recipes, st.cook).length) return '';
   const l = shopNow(), d = l.plan.timeline[0];
   const shop = l.day === today() && l.buy.length;
-  if (!shop && !d.cooks.length) return '';
+  // Meals made fresh each day that have a meal of the day are in Your day instead.
+  const cooks = d.cooks.filter((c) => !(c.serves <= 1 && C.SLOTS.includes(st.slots[c.recipe.id])));
+  if (!shop && !cooks.length) return '';
   const cookRow = (c) => {
     const miss = c.cooked ? 0 : C.missingIdx(C.canCook(c.recipe, adj(c.recipe.id), cat, st.pantry)).length;
     // One serve made fresh (like breakfast): eating it is making it, so one tap.
@@ -426,7 +444,7 @@ function todayPlan() {
   };
   return `<h3>Today's plan</h3><div class="list">
   ${shop ? `<a class="line" href="#shop" style="color:inherit"><div class="grow"><div class="planev"><span class="k ${l.plan.shops[0]?.top ? 'top' : 'shop'}">${l.plan.shops[0]?.top ? 'Top-up' : 'Shop'}</span><b>${l.buy.length} ${plural('item', l.buy.length)}</b></div><div class="small mute num">${l.total ? C.aud(l.total) : ''}${l.absent.length ? `${l.total ? ' + ' : ''}${l.absent.length} without a price` : ''}</div></div><span class="small" style="color:var(--accent);flex:none">See list</span><span class="chev" aria-hidden="true">›</span></a>` : ''}
-  ${d.cooks.map(cookRow).join('')}</div>`;
+  ${cooks.map(cookRow).join('')}</div>`;
 }
 // This week, Monday to Sunday: eaten so far, and what the cooking plan gives over the whole week.
 function weekCard(goal) {
@@ -454,7 +472,7 @@ function quickRows(eaten, ready) {
   const cooked = new Set(ready.map((b) => b.meal));
   // Meals already in Today's plan aren't listed twice.
   const planned = C.planned(recipes, st.cook).length && theDay() === today() ? new Set(shopNow().plan.timeline[0].cooks.map((c) => c.recipe.id)) : new Set();
-  const xs = recipes.filter((r) => r.weekly && !cooked.has(r.id) && !planned.has(r.id));
+  const xs = recipes.filter((r) => r.weekly && !cooked.has(r.id) && !planned.has(r.id) && !C.SLOTS.includes(st.slots[r.id]));
   if (!xs.length) return '';
   const had = new Set(eaten.map((x) => x.meal));
   return `<h3>Your regular meals</h3><div class="list">${xs.map((r) => { const per = perOf(r), miss = C.missingIdx(C.canCook(r, adj(r.id), cat, st.pantry)).length; return `<div class="line"><div class="grow" data-a="recipe" data-v="${esc(r.id)}" style="cursor:pointer"><b>${esc(r.name)}</b><div class="small mute num">${per ? `${R(per.kcal)} kcal · ${R(per.p)}g protein` : '<span class="hot">No macros yet</span>'}${had.has(r.id) ? ' · <span style="color:var(--accent)">had ✓</span>' : ''}${miss ? ` · <span class="hot">${miss} missing</span>` : ''}</div></div><button class="btn" style="min-height:38px" data-a="quick" data-v="${esc(r.id)}">Ate it</button></div>`; }).join('')}</div>`;
@@ -543,6 +561,7 @@ function recipeSheet(id, keep) {
   ${sc.rows.length ? `<h3>Cost of a serve: ${C.aud(sc.total)}${sc.unpriced.length ? '+' : ''}</h3><div class="list">${sc.rows.map((x) => `<div class="line"><div class="grow"><b>${esc(x.name)}</b><div class="small mute num">${esc(amountOf(cat.get(x.id), x.g))} a serve · ${Math.round(x.share * 100)}%</div></div><span class="num" style="flex:none">${C.audSmall(x.cost)}</span></div>`).join('')}</div><p class="small mute" style="margin-top:6px">${sc.unpriced.length ? `<span class="hot">No price yet for ${esc(C.listWords(sc.unpriced))}, so it's not counted.</span> ` : ''}${serveWord(v.servings)} cost ${C.aud(sc.total * v.servings)}. Worked out from your prices, as a share of each pack.</p>` : sc.unpriced.length ? `<p class="small mute" style="margin-top:12px">Add prices to see what a serve costs.</p>` : ''}
   ${top.length > 1 ? `<h3>Where a serve's calories come from</h3><div class="card" style="padding:10px 14px">${hbars(top, (n) => `${R(n)} kcal`)}<p class="small mute" style="margin-top:6px">Worked out from the ingredients, so it can differ a little from the recipe's total.</p></div>` : ''}
   <label class="card switch" style="margin-top:14px"><span><b>Regular meal</b><span class="small mute" style="display:block">Its ingredients go on every shop list.</span></span><input type="checkbox" data-reg="${esc(id)}" ${r.weekly ? 'checked' : ''}></label>
+  ${r.weekly ? `<div class="card" style="margin-top:10px"><b>Meal of the day</b><div class="days" style="margin-top:8px;grid-template-columns:repeat(4,minmax(0,1fr))" role="group" aria-label="Meal of the day">${C.SLOTS.map((k) => { const on = st.slots[r.id] === k; return `<button class="chip ${on ? 'on' : ''}" data-a="slot" data-v="${esc(r.id)}" data-d="${k}" aria-pressed="${on}">${C.SLOT_NAMES[k]}</button>`; }).join('')}</div></div>` : ''}
   ${r.weekly ? cookCard(r) : ''}
   ${r.own ? `<button class="btn wide" style="margin-top:10px" data-a="editmeal" data-v="${esc(id)}">Edit meal</button>` : ''}
   ${r.steps?.length ? `<details class="more"><summary>Method</summary><ol class="steps">${r.steps.map((s, i) => `<li><span class="n">${i + 1}</span><span>${esc(s)}</span></li>`).join('')}</ol></details>` : ''}
@@ -1214,6 +1233,7 @@ const A = {
   cookf: (e) => { cookFilter = e.dataset.v; cookQ = ''; render(); },
   recipe: (e) => recipeSheet(e.dataset.v),
   claudeexp: () => exportFile(`meals-export-${today()}.json`, C.exportForClaude(st, recipes, cat, today()), true),
+  slot: (e) => { const id = e.dataset.v, k = e.dataset.d, next = { ...st.slots }; if (next[id] === k) delete next[id]; else next[id] = k; st.slots = next; persist(); render(); recipeSheet(id, true); },
   cday: (e) => { const id = e.dataset.v, d = +e.dataset.d, c = { days: [], over: 4, ...st.cook[id] }; c.days = c.days.includes(d) ? c.days.filter((x) => x !== d) : [...c.days, d].sort(); st.cook = { ...st.cook, [id]: c }; persist(); render(); recipeSheet(id, true); },
   made: (e) => startMade(e.dataset.k, e.dataset.v),
   ms: (e) => { const s = made.serves, d = +e.dataset.v; made.serves = d > 0 ? (s < 1 ? 1 : s + 1) : s > 1 ? s - 1 : 0.5; madeSheet(true); },

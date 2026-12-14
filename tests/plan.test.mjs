@@ -369,3 +369,12 @@ test('one serve a day: each cook lasts until the next, so Sun + Thu makes 4 then
   const prices = { chicken_breast: { price: 10, amount: 1, unit: 'kg' } };
   assert.equal(C.weekCost([bowl], {}, cook, cat, prices).meals[0].serves, 7);
 });
+
+test('meals with a meal of the day come in day order, and a saved setup carries the slots', () => {
+  const rs = ['Pesto', 'Oats', 'Yoghurt', 'Spag', 'Other'].map((n) => meal(n, [['rice_dry', 100]]));
+  const slots = { Pesto: 'dinner', Oats: 'breakfast', Yoghurt: 'snack', Spag: 'lunch' };
+  assert.deepEqual(C.daySlots(rs, slots).map((r) => r.id), ['Oats', 'Spag', 'Pesto', 'Yoghurt']);
+  const data = { format: 'meals-pack', version: 2, recipes: [rs[0]], ingredients: [], plan: { slots: { Pesto: 'dinner', Nope: 'lunch' } } };
+  const x = C.applySetup({ slots: { Pesto: 'lunch', Keep: 'snack' } }, data, ingredients);
+  assert.deepEqual(x.slots, { Keep: 'snack', Pesto: 'dinner' });
+});

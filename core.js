@@ -1,7 +1,7 @@
 // Meals: all the sums and decisions, with no screen code, so they can be tested.
 
 // Raised with BUILD in index.html and CACHE in sw.js, which checks that all three match before switching over.
-export const VERSION = 44;
+export const VERSION = 45;
 
 // How long a rating keeps a recipe out of the rotation, in days.
 export const REPEAT_DAYS = { 5: 7, 4: 14, 3: 30, 2: 75, 1: Infinity };
@@ -1061,6 +1061,12 @@ export const undrop = (dropped, ids) => (dropped || []).filter((id) => !ids.incl
 // cook = { [recipeId]: { days: [weekday 0 = Sun … 6 = Sat], over: days you eat it } }. Serves come from adjust[id].servings.
 export const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 export const weekdayOf = (key) => { const p = parts(key); return new Date(p[0], p[1], p[2]).getDay(); };
+// Meal of the day: breakfast, lunch, dinner or snack, in that order. slots = { recipeId: slot }.
+export const SLOTS = ['breakfast', 'lunch', 'dinner', 'snack'];
+export const SLOT_NAMES = { breakfast: 'Breakfast', lunch: 'Lunch', dinner: 'Dinner', snack: 'Snack' };
+export const slotRank = (slots, id) => { const i = SLOTS.indexOf(slots?.[id]); return i < 0 ? SLOTS.length : i; };
+// Meals with a slot, in day order; within a slot, by name.
+export const daySlots = (recipes, slots) => recipes.filter((r) => SLOTS.includes(slots?.[r.id])).sort((a, b) => slotRank(slots, a.id) - slotRank(slots, b.id) || a.name.localeCompare(b.name));
 export const planned = (recipes, cook) => recipes.filter((r) => r.weekly && cook?.[r.id]?.days?.length);
 // One serve a day, every day (c.daily): each cook makes just enough to last until the same meal's next cook,
 // so Sun + Thu is 4 serves on Sunday and 3 on Thursday. Otherwise every cook makes the meal's usual serves.
@@ -1235,7 +1241,7 @@ export function exportForClaude(st, recipes, cat, today) {
     const out = {
       id: r.id, name: r.name, mine: !!r.own, regular: !!r.weekly,
       servingsPerCook: st.adjust?.[r.id]?.servings || r.servings || 1,
-      cookDays: (plan?.days || []).map(day), eatenOverDays: plan?.days?.length ? plan.over || 4 : null, oneServeADay: !!plan?.daily,
+      cookDays: (plan?.days || []).map(day), eatenOverDays: plan?.days?.length ? plan.over || 4 : null, oneServeADay: !!plan?.daily, mealTime: st.slots?.[r.id] || null,
       macrosPerServe: r.noMacros ? null : { kcal: r.kcal, protein: r.p, carbs: r.c, fat: r.f },
     };
     if (r.own) {
@@ -1311,6 +1317,7 @@ export function applySetup(state, data, base) {
     ...(gone.size ? { extra: (state.extra || []).filter((id) => !gone.has(id)), ticked: (state.ticked || []).filter((id) => !gone.has(id)) } : {}),
     shopDay: plan.shopDay >= 0 && plan.shopDay <= 6 ? plan.shopDay : state.shopDay,
     freezeMeat: typeof plan.freezeMeat === 'boolean' ? plan.freezeMeat : state.freezeMeat,
+    slots: (() => { const out = { ...(state.slots || {}) }; for (const id of mealIds) delete out[id]; for (const [id, v] of Object.entries(plan.slots || {})) if (mealIds.has(id) && SLOTS.includes(v)) out[id] = v; return out; })(),
     dropped: [...new Set([...(state.dropped || []).filter((id) => !touched.has(id)), ...gone])],
   };
 }
