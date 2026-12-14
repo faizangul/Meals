@@ -237,7 +237,7 @@ details.more summary{cursor:pointer;list-style:none;color:var(--accent);font-wei
 <input type="file" id="file" hidden>
 <script type="module">
 import * as C from './core.js';
-const BUILD = 37;
+const BUILD = 38;
 // Same storage as before, so nothing already on the phone is lost.
 const KS = 'meals.state.v1', KR = 'meals.recipes.v1', KC = 'meals.catalogue.v1';
 const load = (k, d) => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch { return d; } };
@@ -518,6 +518,7 @@ function recipeSheet(id, keep) {
   const r = byId(id);
   if (!r) return;
   const k = C.canCook(r, adj(id), cat, st.pantry), v = C.viewRecipe(r, adj(id), cat), per = r.noMacros ? null : v.per;
+  const sc = C.serveCosts(C.viewRecipe(r, adj(id), cat, st.prices));
   const left = C.readyBatches(st.batches, id).reduce((n, b) => n + b.left, 0);
   const state = new Map(k.items.map((x) => [x.idx, x]));
   const kcalRows = v.items.filter((it) => it.ingredient && it.perG > 0 && !it.optional && it.ingredient.kcal > 0).map((it) => ({ name: it.ingredient.name, v: (it.perG * it.ingredient.kcal) / 100 })).sort((a, b) => b.v - a.v);
@@ -531,6 +532,7 @@ function recipeSheet(id, keep) {
   <div class="two">${left ? `<button class="btn main" data-a="eatbfor" data-v="${esc(id)}">Ate a serve</button><button class="btn" data-a="made" data-k="${batch ? 'cook' : 'eat'}" data-v="${esc(id)}">${batch ? 'Cooked more' : 'Ate it'}</button>` : batch ? `<button class="btn main" data-a="made" data-k="cook" data-v="${esc(id)}">Cooked it</button><button class="btn" data-a="made" data-k="eat" data-v="${esc(id)}">Ate one serve</button>` : `<button class="btn main" data-a="made" data-k="eat" data-v="${esc(id)}" style="grid-column:span 2">Ate it</button>`}</div>
   ${r.items.length ? `<h3>Ingredients for ${serveWord(v.servings)}</h3><div class="list">${v.items.map((it) => `<div class="line"><div class="grow">${esc(it.ingredient?.name || it.text)}${it.optional ? ' <span class="small mute">(optional)</span>' : ''}<div class="small mute num">${it.totalG > 0 ? esc(it.ingredient ? amountOf(it.ingredient, it.totalG) : it.text) : 'to taste'}</div></div>${mark(it)}</div>`).join('')}</div>` : ''}
   ${lack.length ? `<button class="btn wide" style="margin-top:10px" data-a="lackshop" data-v="${esc(id)}">Add ${lack.length} missing to shop list</button>` : ''}
+  ${sc.rows.length ? `<h3>Cost of a serve: ${C.aud(sc.total)}${sc.unpriced.length ? '+' : ''}</h3><div class="list">${sc.rows.map((x) => `<div class="line"><div class="grow"><b>${esc(x.name)}</b><div class="small mute num">${esc(amountOf(cat.get(x.id), x.g))} a serve · ${Math.round(x.share * 100)}%</div></div><span class="num" style="flex:none">${C.audSmall(x.cost)}</span></div>`).join('')}</div><p class="small mute" style="margin-top:6px">${sc.unpriced.length ? `<span class="hot">No price yet for ${esc(C.listWords(sc.unpriced))}, so it's not counted.</span> ` : ''}${serveWord(v.servings)} cost ${C.aud(sc.total * v.servings)}. Worked out from your prices, as a share of each pack.</p>` : sc.unpriced.length ? `<p class="small mute" style="margin-top:12px">Add prices to see what a serve costs.</p>` : ''}
   ${top.length > 1 ? `<h3>Where a serve's calories come from</h3><div class="card" style="padding:10px 14px">${hbars(top, (n) => `${R(n)} kcal`)}<p class="small mute" style="margin-top:6px">Worked out from the ingredients, so it can differ a little from the recipe's total.</p></div>` : ''}
   <label class="card switch" style="margin-top:14px"><span><b>Regular meal</b><span class="small mute" style="display:block">Its ingredients go on every shop list.</span></span><input type="checkbox" data-reg="${esc(id)}" ${r.weekly ? 'checked' : ''}></label>
   ${r.weekly ? cookCard(r) : ''}

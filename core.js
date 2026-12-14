@@ -1,7 +1,7 @@
 // Meals: all the sums and decisions, with no screen code, so they can be tested.
 
 // Raised with BUILD in index.html and CACHE in sw.js, which checks that all three match before switching over.
-export const VERSION = 37;
+export const VERSION = 38;
 
 // How long a rating keeps a recipe out of the rotation, in days.
 export const REPEAT_DAYS = { 5: 7, 4: 14, 3: 30, 2: 75, 1: Infinity };
@@ -351,6 +351,20 @@ export const aud = (n) => `$${n.toFixed(2)}`;
 // A recipe's price per serve, or nothing until every ingredient has one.
 export const costPerServe = (view) => (view.cost.missing.length ? null : aud(view.cost.perServe));
 // Small ingredient costs: a pinch of salt shouldn't read as $0.00.
+// What one serve costs, ingredient by ingredient (from viewRecipe with your prices), dearest first.
+// rows: { name, g (a serve), cost, share of the serve }; unpriced: names with no price yet.
+export function serveCosts(view) {
+  const rows = [], unpriced = [];
+  for (const it of view.items) {
+    if (!it.ingredient || it.optional || !(it.perG > 0)) continue;
+    if (!it.price) { unpriced.push(it.ingredient.name); continue; }
+    rows.push({ id: it.ingredient.id, name: it.ingredient.name, g: it.perG, cost: (it.perG / it.price.g) * it.price.price });
+  }
+  const total = rows.reduce((n, r) => n + r.cost, 0);
+  for (const r of rows) r.share = total ? r.cost / total : 0;
+  rows.sort((x, y) => y.cost - x.cost);
+  return { total, rows, unpriced: [...new Set(unpriced)] };
+}
 export const audSmall = (n) => (n == null ? '–' : n > 0 && n < 0.01 ? '<1c' : aud(n));
 
 // Quantities people read: 0.25 of an onion is a quarter of an onion.
