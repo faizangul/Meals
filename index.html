@@ -237,7 +237,7 @@ details.more summary{cursor:pointer;list-style:none;color:var(--accent);font-wei
 <input type="file" id="file" hidden>
 <script type="module">
 import * as C from './core.js';
-const BUILD = 45;
+const BUILD = 46;
 // Same storage as before, so nothing already on the phone is lost.
 const KS = 'meals.state.v1', KR = 'meals.recipes.v1', KC = 'meals.catalogue.v1';
 const load = (k, d) => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch { return d; } };
@@ -453,6 +453,7 @@ function weekCard(goal) {
   const wc = pl ? C.weekCost(recipes, st.adjust, st.cook, cat, st.prices) : null;
   const ec = C.weekEatenCost(st.log, today(), recipes, st.adjust, cat, st.prices);
   const mc = C.weekEatenCost(st.log, today(), recipes, st.adjust, cat, st.prices, C.monthStart(today()));
+  const ww = C.wasteSince(st.waste, C.weekStart(today())), wm = C.wasteSince(st.waste, C.monthStart(today()));
   const cols = [['Eaten so far', w], ...(pl ? [['Plan', pl]] : []), ...(goal ? [['Target', Object.fromEntries(['kcal', 'p', 'c', 'f'].map((k) => [k, goal[k] * 7]))]] : [])];
   const rowsOf = [['kcal', 'Calories', ''], ['p', 'Protein', 'g'], ['c', 'Carbs', 'g'], ['f', 'Fat', 'g']];
   const cell = (v, u) => `${Math.round(v).toLocaleString('en-AU')}${u}`;
@@ -462,8 +463,9 @@ function weekCard(goal) {
   ${rowsOf.map(([k, n, u]) => `<b>${n}</b>${cols.map(([, v]) => `<span class="num">${cell(v[k], u)}</span>`).join('')}`).join('')}</div>
   ${pl ? `<p class="small mute num" style="margin-top:10px">Your plan a day: ${R(pl.kcal / 7)} kcal · ${R(pl.p / 7)}g protein${pl.missing.length ? ` · not counting ${esc(C.listWords(pl.missing))} (no macros)` : ''}</p>` : ''}
   ${w.logged ? `<p class="small mute num" style="margin-top:4px">Eaten a day so far: ${R(w.kcal / w.days)} kcal · ${R(w.p / w.days)}g protein</p>` : ''}
-  ${pl && wc?.total || mc.total ? `<a href="#shop" style="display:block;color:inherit;margin-top:12px;padding-top:10px;border-top:1px solid var(--line)"><div class="weekgrid" style="grid-template-columns:minmax(0,1fr) auto auto"><b>Food cost</b><span class="small mute">This week</span><span class="small mute">This month</span>
+  ${pl && wc?.total || mc.total || wm.count ? `<a href="#shop" style="display:block;color:inherit;margin-top:12px;padding-top:10px;border-top:1px solid var(--line)"><div class="weekgrid" style="grid-template-columns:minmax(0,1fr) auto auto"><b>Food cost</b><span class="small mute">This week</span><span class="small mute">This month</span>
   <span class="small" style="text-align:left">Eaten so far</span><span class="num">${C.aud(ec.total)}${ec.unpriced.length ? '+' : ''}</span><span class="num">${C.aud(mc.total)}${mc.unpriced.length ? '+' : ''}</span>
+  ${wm.count ? `<span class="small hot" style="text-align:left">Thrown out</span><span class="num hot">${C.aud(ww.cost)}</span><span class="num hot">${C.aud(wm.cost)}</span>` : ''}
   ${pl && wc?.total ? `<span class="small" style="text-align:left">Plan</span><span class="num">${C.aud(wc.total)}${wc.unpriced.length ? '+' : ''}</span><span class="num">${C.aud(wc.total * C.WEEKS_A_MONTH)}${wc.unpriced.length ? '+' : ''}</span>` : ''}</div>
   <p class="small mute num" style="margin-top:6px">${pl && wc?.total ? `Your plan is about ${C.aud(wc.total / 7)} a day.` : ''}${(mc.unpriced.length || wc?.unpriced.length) ? ` Not counting ${esc(C.listWords([...new Set([...mc.unpriced, ...(wc?.unpriced || [])])]))} (no price).` : ''}</p></a>` : ''}</div>`;
 }
@@ -483,9 +485,18 @@ function batchSheet(id) {
   sheet(`<h2>${esc(b.name)}</h2><p class="small mute" style="margin-top:3px">Cooked ${dayName(b.day).toLowerCase() === 'today' ? 'today' : `${dayName(b.day)}, ${dayMonth(b.day)}`} · ${serveWord(b.left)} of ${serveWord(b.serves)} left</p>${withoutText(b)}
   ${b.per ? `<div class="card" style="margin-top:12px"><b>One serve: ${R(b.per.kcal)} kcal</b>${mealBars(b.per)}${split(b.per)}</div>` : ''}
   <button class="btn main wide" style="margin-top:16px" data-a="eatb" data-v="${esc(b.id)}">Ate one</button>
-  <button class="btn wide" style="margin-top:8px" data-a="bgone" data-v="${esc(b.id)}">The rest is gone</button>
+  ${b.left > 0 ? throwCard(b) : ''}
+  <button class="btn wide" style="margin-top:8px" data-a="bgone" data-v="${esc(b.id)}">The rest is gone (not wasted)</button>
   <button class="btn wide danger" style="margin-top:8px" data-a="uncook" data-v="${esc(b.id)}">Undo cooking (put it back in the pantry)</button>
   <button class="btn quiet wide" data-a="close">Close</button>`);
+}
+// Throwing out serves you won't eat: how many, and what they cost.
+const batchCost = (b) => C.batchServeCost(b, byId(b.meal), adj(b.meal), cat, st.prices);
+function throwCard(b) {
+  const c = batchCost(b);
+  return `<h3>Won't eat it all?</h3><div class="card"><div class="takeoff"><input id="bw-n" inputmode="decimal" value="${C.fmtQty(b.left)}" aria-label="Serves to throw out"><span class="small mute" style="align-self:center">of ${serveWord(b.left)}</span></div>
+  <p class="small mute" style="margin-top:8px">${c.perServe == null ? 'No prices yet, so the cost can\'t be counted.' : `${C.aud(c.perServe)} a serve${c.unpriced.length ? ` (not counting ${esc(C.listWords(c.unpriced))}, no price)` : ''}.`} It goes on the waste list in Pantry.</p>
+  <button class="btn danger wide" style="margin-top:10px" data-a="bwaste" data-v="${esc(b.id)}">Threw it out</button></div>`;
 }
 function entrySheet(id) {
   const x = st.log.find((e) => e.id === id);
@@ -554,6 +565,7 @@ function recipeSheet(id, keep) {
   const mark = (it) => { const s = state.get(it.idx); return !s ? '<span class="small mute">–</span>' : s.state === 'ok' ? '<span class="status ok" style="margin:0">✓</span>' : s.state === 'short' ? `<span class="status part" style="margin:0">have ${esc(amountOf(s.ingredient, s.have))}</span>` : '<span class="status no" style="margin:0">none</span>'; };
   const batch = (r.servings || 1) > 1 && !C.oneAtATime(r);
   sheet(`<h2>${esc(r.name)}</h2><p class="small mute" style="margin-top:3px">Makes ${serveWord(v.servings)}${r.mins ? ` · ${r.mins} min` : ''}</p>${statusLine({ r, k, left })}
+  ${left ? `<div class="list" style="margin-top:10px">${C.readyBatches(st.batches, id).map((b) => `<button class="line" data-a="batch" data-v="${esc(b.id)}"><div class="grow"><b>Cooked ${dayName(b.day).toLowerCase() === 'today' ? 'today' : `${dayName(b.day)}, ${dayMonth(b.day)}`}</b><div class="small mute num">${serveWord(b.left)} left</div></div><span class="small" style="color:var(--accent);flex:none">Eat or throw out</span><span class="chev" aria-hidden="true">›</span></button>`).join('')}</div>` : ''}
   ${per ? `<div class="card" style="margin-top:12px"><b>One serve: ${R(per.kcal)} kcal</b>${mealBars(per)}${split(per)}</div>` : `<p class="note">No macros yet. <button class="link" data-a="setmacros" data-v="${esc(id)}">Add them from the pack</button></p>`}
   <div class="two">${left ? `<button class="btn main" data-a="eatbfor" data-v="${esc(id)}">Ate a serve</button><button class="btn" data-a="made" data-k="${batch ? 'cook' : 'eat'}" data-v="${esc(id)}">${batch ? 'Cooked more' : 'Ate it'}</button>` : batch ? `<button class="btn main" data-a="made" data-k="cook" data-v="${esc(id)}">Cooked it</button><button class="btn" data-a="made" data-k="eat" data-v="${esc(id)}">Ate one serve</button>` : `<button class="btn main" data-a="made" data-k="eat" data-v="${esc(id)}" style="grid-column:span 2">Ate it</button>`}</div>
   ${r.items.length ? `<h3>Ingredients for ${serveWord(v.servings)}</h3><div class="list">${v.items.map((it) => `<div class="line"><div class="grow">${esc(it.ingredient?.name || it.text)}${it.optional ? ' <span class="small mute">(optional)</span>' : ''}<div class="small mute num">${it.totalG > 0 ? esc(it.ingredient ? amountOf(it.ingredient, it.totalG) : it.text) : 'to taste'}</div></div>${mark(it)}</div>`).join('')}</div>` : ''}
@@ -716,7 +728,7 @@ function renderPantry() {
   ${pfilter !== 'all' ? `<p class="small" style="margin:14px 2px 0">Showing ${pfilter === 'soon' ? 'things to use soon' : 'things running low'} · <button class="link" data-a="pfilter" data-v="all">Show everything</button></p>` : ''}
   ${Object.entries(groups).sort(([a], [b]) => C.AISLES.indexOf(a) - C.AISLES.indexOf(b)).map(([a, xs]) => `<h3>${esc(a)}</h3><div class="list">${xs.map(row).join('')}</div>`).join('')}
   <p class="small mute" style="margin:12px 2px 0">Tap an item to take some off: eaten on its own, or thrown out. Use-by dates are estimates until you set them.</p>
-  ${recent.length ? `<h3>Thrown out this month</h3><div class="list">${recent.map((x) => `<button class="line" data-a="unwaste" data-v="${esc(x.id)}"><div class="grow">${esc(x.name)}<div class="small mute">${esc(amountOf(cat.get(x.food), x.g))} · ${dayMonth(x.day)}</div></div><span class="small mute num">${x.cost == null ? 'no price' : C.aud(x.cost)}</span><span class="small" style="color:var(--accent);flex:none">Undo</span></button>`).join('')}</div>${w.unpriced ? `<p class="small mute" style="margin:6px 2px 0">${w.unpriced} without a price ${w.unpriced === 1 ? "isn't" : "aren't"} in the total.</p>` : ''}` : ''}`;
+  ${recent.length ? `<h3>Thrown out this month</h3><div class="list">${recent.map((x) => `<button class="line" data-a="unwaste" data-v="${esc(x.id)}"><div class="grow">${esc(x.name)}<div class="small mute">${x.batch ? `${serveWord(x.serves)} cooked` : esc(amountOf(cat.get(x.food), x.g))} · ${dayMonth(x.day)}</div></div><span class="small mute num">${x.cost == null ? 'no price' : C.aud(x.cost)}</span><span class="small" style="color:var(--accent);flex:none">Undo</span></button>`).join('')}</div>${w.unpriced ? `<p class="small mute" style="margin:6px 2px 0">${w.unpriced} without a price ${w.unpriced === 1 ? "isn't" : "aren't"} in the total.</p>` : ''}` : ''}`;
 }
 function itemSheet(id, keep) {
   const ing = cat.get(id), e = st.pantry[id] || { g: 0 };
@@ -1214,6 +1226,15 @@ const A = {
   uneat: (e) => { Object.assign(st, C.undoMade(st, 'eat', e.dataset.v)); persist(); closeSheet(); render(); toast('Removed'); },
   eatb: (e) => { const b = st.batches.find((x) => x.id === e.dataset.v); if (b) { eatBatch(b); closeSheet(); render(); } },
   batch: (e) => batchSheet(e.dataset.v),
+  bwaste: (e) => {
+    const b = st.batches.find((x) => x.id === e.dataset.v);
+    const n = Number(String(document.getElementById('bw-n')?.value || '').replace(',', '.'));
+    if (!b || !(n > 0)) { toast('How many serves?'); return; }
+    const res = C.wasteServes(st, b.id, n, batchCost(b).perServe, { id: newId(), day: today() });
+    Object.assign(st, { batches: res.batches, waste: res.waste }); persist(); closeSheet(); render();
+    const m = C.wasteSince(st.waste, monthStart());
+    toast(res.entry.cost == null ? `${serveWord(res.entry.serves)} thrown out` : `Thrown out: ${C.aud(res.entry.cost)} · ${C.aud(m.cost)} this month`);
+  },
   bgone: (e) => { st.batches = st.batches.map((b) => (b.id === e.dataset.v ? { ...b, left: 0 } : b)); persist(); closeSheet(); render(); toast('Cleared'); },
   uncook: (e) => { Object.assign(st, C.undoMade(st, 'cook', e.dataset.v)); persist(); closeSheet(); render(); toast('Undone. Ingredients are back in the pantry'); },
   quick: (e) => {

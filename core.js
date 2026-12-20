@@ -1,7 +1,7 @@
 // Meals: all the sums and decisions, with no screen code, so they can be tested.
 
 // Raised with BUILD in index.html and CACHE in sw.js, which checks that all three match before switching over.
-export const VERSION = 45;
+export const VERSION = 46;
 
 // How long a rating keeps a recipe out of the rotation, in days.
 export const REPEAT_DAYS = { 5: 7, 4: 14, 3: 30, 2: 75, 1: Infinity };
@@ -855,9 +855,33 @@ export function wasteFood(s, ing, g, prices, { id, day }, now = Date.now()) {
   const entry = { id, food: ing.id, name: ing.name, g: out, day, at: now, cost: p ? (out / p.g) * p.price : null };
   return { ...s, pantry, waste: [...(s.waste || []), entry], entry };
 }
+// What one serve of a cooked batch cost: the amounts really used (or taken from the pantry) at your prices.
+// unpriced names what has no price yet; perServe counts only what does.
+export function batchServeCost(b, recipe, adj, cat, prices) {
+  let takes = b.took || {};
+  if (recipe && b.made) { try { takes = madeView(recipe, adj || {}, b.made, cat).takes; } catch { takes = b.took || {}; } }
+  let total = 0, priced = 0;
+  const unpriced = [];
+  for (const [id, g] of Object.entries(takes)) {
+    const ing = cat.get(id);
+    if (!ing || !(g > 0)) continue;
+    const p = priceOf(ing, prices);
+    if (p && p.g > 0) { total += (g / p.g) * p.price; priced++; } else unpriced.push(ing.name);
+  }
+  return { perServe: priced ? total / (b.serves > 0 ? b.serves : 1) : null, unpriced };
+}
+// Throwing out serves of something cooked: they come off the batch and go on the waste list with their cost.
+export function wasteServes(s, batchId, serves, perServe, { id, day }, now = Date.now()) {
+  const b = s.batches.find((x) => x.id === batchId);
+  if (!b || !(b.left > 0) || !(serves > 0)) return s;
+  const n = Math.min(serves, b.left);
+  const entry = { id, batch: b.id, meal: b.meal, name: b.name, serves: n, day, at: now, cost: perServe == null ? null : perServe * n };
+  return { ...s, batches: s.batches.map((x) => (x === b ? { ...x, left: Math.round((x.left - n) * 100) / 100 } : x)), waste: [...(s.waste || []), entry], entry };
+}
 export function undoWaste(s, id) {
   const x = (s.waste || []).find((w) => w.id === id);
   if (!x) return s;
+  if (x.batch) return { ...s, batches: s.batches.map((b) => (b.id === x.batch ? { ...b, left: b.left + x.serves } : b)), waste: s.waste.filter((w) => w !== x) };
   const e = s.pantry[x.food];
   const pantry = { ...s.pantry };
   if (e && e.g != null) pantry[x.food] = { ...e, g: e.g + x.g };

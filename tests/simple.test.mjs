@@ -258,3 +258,23 @@ test('the list splits by meal: shared items show under each meal, low and added 
   assert.deepEqual(g.map((x) => x.cost), [13, 10, 2]);
   assert.equal(g[1].unpriced, 1);
 });
+
+test('throwing out cooked serves costs what the batch used, takes them off the batch, and undoes', () => {
+  const prices = { chicken_breast: { price: 10, amount: 1, unit: 'kg' }, rice_dry: { price: 2, amount: 1, unit: 'kg' } };
+  const start = { pantry: { chicken_breast: { g: 1000 }, rice_dry: { g: 1000 }, spinach: { g: 500 } }, batches: [], log: [], waste: [] };
+  const s = C.saveMade(start, { kind: 'cook', id: 'b1', day: DAY }, stew, {}, { serves: 4 }, cat, 100);
+  const b = s.batches[0];
+  const c = C.batchServeCost(b, stew, {}, cat, prices);
+  // 600 g chicken ($6) + 400 g rice ($0.80) over 4 serves; spinach and salt have no price.
+  assert.ok(Math.abs(c.perServe - 1.7) < 1e-9);
+  assert.ok(c.unpriced.includes(cat.get('spinach').name));
+  const w = C.wasteServes(s, 'b1', 5, c.perServe, { id: 'w1', day: DAY });
+  assert.equal(w.batches[0].left, 0);
+  assert.equal(w.entry.serves, 4);
+  assert.ok(Math.abs(w.entry.cost - 6.8) < 1e-9);
+  assert.ok(Math.abs(C.wasteSince(w.waste, '2026-12-01').cost - 6.8) < 1e-9);
+  const back = C.undoWaste(w, 'w1');
+  assert.equal(back.batches[0].left, 4);
+  assert.equal(back.waste.length, 0);
+  assert.equal(C.batchServeCost(b, stew, {}, cat, {}).perServe, null);
+});
